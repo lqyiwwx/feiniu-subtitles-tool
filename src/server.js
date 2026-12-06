@@ -10,6 +10,8 @@ import { addHistory, listHistory, downloadedSourceIds, normPath } from './histor
 import { baseOf, extOf, isVideo, standardSubName, bufferToText, normalizeSrt, detectSubtitleLang } from './naming.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+let APP_VERSION = '1.0.0';
+try { APP_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || APP_VERSION; } catch (e) {}
 const app = express();
 app.use(express.json({ limit: '4mb' }));
 // 允许页面在 /app/subtitlecat 前缀下访问 API（网关/iframe 模式）
@@ -65,7 +67,7 @@ function isUnderAllowed(p) {
 }
 
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'subtitlecat', version: '1.0.0', platform: process.platform, node: process.version, uptime: Math.round(process.uptime()) });
+  res.json({ ok: true, app: 'subtitlecat', version: APP_VERSION, platform: process.platform, node: process.version, uptime: Math.round(process.uptime()) });
 });
 app.get('/api/config', function (req, res) { res.json(loadConfig()); });
 app.post('/api/config', function (req, res) {
