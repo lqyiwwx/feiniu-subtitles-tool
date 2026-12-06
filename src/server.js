@@ -24,36 +24,38 @@ const PORT = Number(process.env.PORT || process.env.TRIM_SERVICE_PORT || 8797);
 const HOST = process.env.HOST || '0.0.0.0';
 
 function splitPaths(v) {
-  return String(v || '').split(':').map(function (s) { return s.trim(); }).filter(Boolean);
+  // fnOS/Linux 用 ":" 分隔，Windows 用 ";"（path.delimiter 自动适配）
+  return String(v || '').split(path.delimiter).map(function (s) { return s.trim(); }).filter(Boolean);
 }
 function existingDirs(list) {
   return list.filter(function (p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } });
 }
+// 在飞牛(fnOS)环境运行时，只允许用户明确授权的目录 + 应用共享目录，不做磁盘探测。
+function isFnOSRuntime() { return !!process.env.TRIM_APPNAME; }
 function getAllowedRoots() {
   const cfg = loadConfig();
   const roots = [];
   const push = function (p) { p = String(p || '').trim(); if (p && roots.indexOf(p) === -1) roots.push(p); };
+  // 1) 用户在飞牛应用设置中“授权目录”的路径（TRIM_DATA_ACCESSIBLE_PATHS）
   splitPaths(process.env.TRIM_DATA_ACCESSIBLE_PATHS).forEach(push);
+  // 2) 应用 data-share 共享目录（TRIM_DATA_SHARE_PATHS，系统自动授予 ACL）
   splitPaths(process.env.TRIM_DATA_SHARE_PATHS).forEach(push);
+  // 3) 开发模式下的自定义根目录
   (cfg.devRoots || []).forEach(push);
-  const ex = existingDirs(roots);
-  if (!ex.length) {
+  let ex = existingDirs(roots);
+  if (!ex.length && !isFnOSRuntime()) {
+    // 仅本地开发时探测磁盘，方便调试；飞牛运行时绝不探测
     if (process.platform === 'win32') {
       const drives = ['C:', 'D:', 'E:', 'F:', 'G:', 'H:'];
       for (const d of drives) { try { fs.accessSync(d + '\\'); ex.push(d + '\\'); } catch (e) {} }
     } else {
-      // fnOS 卷目录常见位置，逐个探测，避免直接回退到根目录
       for (let i = 1; i <= 9; i++) {
         for (const base of ['/vol' + i, '/mnt/vol' + i]) {
-          try { if (fs.statSync(base).isDirectory()) { if (ex.indexOf(base) === -1) ex.push(base); } } catch (e) {}
+          try { if (fs.statSync(base).isDirectory() && ex.indexOf(base) === -1) ex.push(base); } catch (e) {}
         }
       }
-      // 应用 data-share 目录（若存在）
-      for (const base of ['/vol1/1000', '/vol1/@appdata', '/vol1/@appshare']) {
-        try { if (fs.statSync(base).isDirectory() && ex.indexOf(base) === -1) ex.push(base); } catch (e) {}
-      }
+      if (!ex.length) ex.push('/');
     }
-    if (!ex.length) ex.push(process.platform === 'win32' ? 'C:\\' : '/');
   }
   return ex;
 }
@@ -82,8 +84,11 @@ app.post('/api/proxy/test', async function (req, res) {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 app.get('/api/roots', function (req, res) {
+  const roots = getAllowedRoots();
   res.json({
-    roots: getAllowedRoots(),
+    roots: roots,
+    needAuthorization: roots.length === 0,
+    hint: roots.length === 0 ? '尚未授权任何目录：请到 飞牛应用中心 → 字幕助手 → 设置 → 授权目录，添加影片文件夹后点刷新。' : '',
     env: { accessible: splitPaths(process.env.TRIM_DATA_ACCESSIBLE_PATHS), share: splitPaths(process.env.TRIM_DATA_SHARE_PATHS) }
   });
 });

@@ -105,5 +105,36 @@ npm run build
 ## 常见问题
 
 - 搜索无结果 / 报 BLOCKED：SubtitleCat 有 Cloudflare 防护，请在「代理设置」配置可用代理后重试。
-- 目录看不到影片：确认影片目录在飞牛授权给本应用的共享目录内（config/resource 的 data-share）。
+- 目录看不到影片 / 提示“尚未授权任何目录”：到「飞牛应用中心 → 字幕助手 → 设置 → 授权目录」添加影片文件夹并保存，然后回到应用点「刷新」。
+
+## 授权目录（v1.0.2 起）
+
+应用默认以专用包用户运行，不能读取用户任意目录，必须由用户显式授权：
+
+1. 打开「飞牛应用中心 → 字幕助手 → 设置（或“更多”）→ 授权目录」；
+2. 添加影片根目录（可添加多个，如 /vol1/1000/影视、/vol2/media）；
+3. 保存后重新打开应用，点右上「刷新」，顶部会出现已授权的目录按钮。
+
+实现说明：manifest 的 `disable_authorization_path = false` 才会显示授权目录入口；授权结果由系统通过 `TRIM_DATA_ACCESSIBLE_PATHS`（多个用 `:` 分隔）传给应用。后端只允许访问「授权目录 + data-share 共享目录」，越界请求返回 403。
+
+## 上架 FnDepot（第三方应用商店）
+
+FnDepot 是社区外部源商店，收录方式是在一份 `fnpack.json`（V2 源）里登记你的应用，用户添加该源即可看到并安装：
+
+1. 在 GitHub 建一个“源仓库”（可与代码仓库分开），根目录放 `fnpack.json`；模板见 [deploy/fnpack.json](deploy/fnpack.json)。
+2. 把 `subtitlecat.fpk` 上传到 GitHub Releases（例如 tag `v1.0.2`，资产名 `subtitlecat.fpk`），并把 `releases.<版本>.packages.x86.download_url` 指向上面的直链（GitHub Releases / 自有 CDN）。
+3. 准备 256×256 图标与 2–3 张界面截图（`icon_url`、`previews`）。
+4. 提交收录：到 https://github.com/EWEDLCM/FnDepot 提 Issue/PR，附上源地址与 `apps.subtitlecat` 条目；或直接把自己的源仓库地址给用户，在 FnDepot「添加源」里填 GitHub 仓库根地址即可（根目录必须有 `fnpack.json`）。
+5. 注意：FnDepot 只做格式聚合，不对代码/安全性背书；`appname` 必须与 manifest 一致（本应用为 `subtitlecat`），版本号需与 fpk 内 manifest 一致。
+
+## 接管飞牛影视字幕的思路
+
+飞牛影视会读取同目录同名的外挂字幕（如 `示例影片.zh.srt`），并提供“自动下载字幕”（仅在没有内嵌字幕轨时触发，语言/片长/版本不保证）。因此最小侵入的“接管”是把正确的中文字幕提前放到影片旁：
+
+1. 授权影视媒体库根目录（见上），定时/监听扫描新增影片；
+2. 用 ffprobe 检测内嵌字幕，已有中文轨则跳过；
+3. 按“番号/片名 + 分辨率 + release group”匹配下载，校验片长差 < 2s；
+4. 以 `影片名.zh.srt`（可加 `.zh.en.srt` 双语、`.zh.forced.srt`）写回同目录，旧字幕按规则重命名备份；
+5. 写本地 history 索引，Web 界面显示“已下载/已存在/缺失”；
+6. 影视端无需改动，播放时即出现中文字幕；如需立即刷新，可在影视里重新扫描媒体库。
 - 下载非中文：在结果里点「语言」选具体语言；「下载中文」始终优先 zh-CN/zh。

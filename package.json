@@ -1,6 +1,6 @@
 {
   "name": "subtitlecat-fnos",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "SubtitleCat 字幕助手 - 飞牛 fnOS 原生应用",
   "type": "module",

@@ -49,7 +49,11 @@
   function loadRoots() {
     return api('/api/roots').then(function (r) {
       state.roots = r.roots || [];
-      $('roots').innerHTML = state.roots.map(function (p) { return '<button class="rootchip" data-action="root" data-path="' + esc(p) + '">📁 ' + esc(p) + '</button>'; }).join('');
+      if (!state.roots.length) {
+        $('roots').innerHTML = '<div class="hint">' + esc(r.hint || '尚未授权任何目录，请到飞牛应用设置里授权影片文件夹。') + '</div>';
+      } else {
+        $('roots').innerHTML = state.roots.map(function (p) { return '<button class="rootchip" data-action="root" data-path="' + esc(p) + '">📁 ' + esc(p) + '</button>'; }).join('');
+      }
       if (!state.path && state.roots.length) return browse(state.roots[0]);
     });
   }
