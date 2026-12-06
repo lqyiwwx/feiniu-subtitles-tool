@@ -1,0 +1,120 @@
+#!/bin/bash
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+PID_FILE="${TRIM_PKGVAR}/app.pid"
+APP_DIR="${TRIM_APPDEST}/server"
+
+export SC_DATA_DIR="${SC_DATA_DIR:-${TRIM_PKGVAR}}"
+export SC_CONFIG_DIR="${SC_CONFIG_DIR:-${TRIM_PKGETC:-${TRIM_PKGVAR}/etc}}"
+export PORT="${APP_PORT:-${TRIM_SERVICE_PORT:-8797}}"
+export HOST="0.0.0.0"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
+}
+
+find_node() {
+    local c
+    # 1) bundled runtime shipped with the package
+    c="${APP_DIR}/runtime/bin/node"
+    if [ -x "$c" ]; then echo "$c"; return 0; fi
+    # 2) system node on PATH
+    c="$(command -v node 2>/dev/null)"
+    if [ -n "$c" ]; then echo "$c"; return 0; fi
+    # 3) common fnOS dependency locations
+    for c in \
+        /var/apps/nodejs_v22/target/bin/node \
+        /var/apps/nodejs_v22/target/usr/bin/node \
+        /var/apps/nodejs_v20/target/bin/node \
+        /usr/local/bin/node /usr/bin/node ; do
+        if [ -x "$c" ]; then echo "$c"; return 0; fi
+    done
+    return 1
+}
+
+check_process() {
+    local pid=$1
+    if kill -0 "${pid}" 2>/dev/null; then
+        return 0
+    else
+        return 1
+    fi
+}
+
+status() {
+    if [ -f "${PID_FILE}" ]; then
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            return 0
+        else
+            rm -f "${PID_FILE}"
+        fi
+    fi
+    return 1
+}
+
+start_process() {
+    if status; then
+        return 0
+    fi
+    mkdir -p "${TRIM_PKGVAR}" 2>/dev/null
+    local NODE_BIN
+    NODE_BIN="$(find_node)" || { log_msg "node not found"; return 1; }
+    log_msg "Starting subtitlecat: $NODE_BIN (port $PORT, app $APP_DIR)"
+    cd "$APP_DIR" || { log_msg "app dir missing: $APP_DIR"; return 1; }
+    nohup "$NODE_BIN" src/server.js >> "${LOG_FILE}" 2>&1 &
+    echo $! > "${PID_FILE}"
+    sleep 1
+    if status; then
+        log_msg "started pid $(cat ${PID_FILE})"
+        return 0
+    else
+        log_msg "failed to start, see log"
+        return 1
+    fi
+}
+
+stop_process() {
+    log_msg "Stopping process ..."
+    if [ -r "${PID_FILE}" ]; then
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if ! check_process "${pid}"; then
+            rm -f "${PID_FILE}"
+            log_msg "remove stale pid file"
+            return 0
+        fi
+        log_msg "send TERM to ${pid}"
+        kill -TERM "${pid}" >> "${LOG_FILE}" 2>&1
+        local count=0
+        while check_process "${pid}" && [ $count -lt 10 ]; do
+            sleep 1
+            count=$((count + 1))
+        done
+        if check_process "${pid}"; then
+            log_msg "send KILL to ${pid}"
+            kill -KILL "${pid}"
+            sleep 1
+        fi
+        rm -f "${PID_FILE}"
+    fi
+    return 0
+}
+
+case $1 in
+start)
+    start_process
+    ;;
+stop)
+    stop_process
+    ;;
+status)
+    if status; then
+        exit 0
+    else
+        exit 3
+    fi
+    ;;
+*)
+    exit 1
+    ;;
+esac

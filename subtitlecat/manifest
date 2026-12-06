@@ -1,0 +1,14 @@
+appname               = subtitlecat
+version               = 1.0.0
+display_name          = 字幕助手
+desc                  = SubtitleCat 中文字幕搜索与自动下载（带杠/不带杠番号、代理、缺字幕扫描）
+platform              = x86
+source                = thirdparty
+maintainer            = YG
+maintainer_url        = https://github.com/yg/subtitlecat-fnos
+distributor           = YG
+distributor_url       = https://github.com/yg/subtitlecat-fnos
+os_min_version        = 1.1.8
+desktop_uidir         = ui
+desktop_applaunchname = subtitlecat.Application
+disable_authorization_path = true

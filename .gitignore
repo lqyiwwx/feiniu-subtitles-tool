@@ -1,0 +1,8 @@
+node_modules/
+data/
+*.fpk
+.DS_Store
+vendor/
+subtitlecat/app/server/
+*.log
+npm-debug.log*

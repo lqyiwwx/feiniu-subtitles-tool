@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字幕助手 · SubtitleCat</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">字</span>
+    <div><div class="t1">字幕助手</div><div class="t2">SubtitleCat · 中文自动下载</div></div>
+  </div>
+  <div class="topright"><span id="proxy-chip" class="chip">代理：未设置</span></div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="scan" class="active">扫描影片</button>
+  <button data-tab="proxy">代理设置</button>
+  <button data-tab="history">下载记录</button>
+</nav>
+
+<main>
+  <section id="view-scan" class="view">
+    <div class="card">
+      <div class="card-title">选择目录（飞牛授权目录 / 本地盘）</div>
+      <div class="row wrap" id="roots"></div>
+      <div class="pathbar">
+        <button id="btn-up" class="ghost">↑ 上级</button>
+        <input id="path-input" type="text" placeholder="绝对路径（需在授权范围内）">
+        <button id="btn-go" class="ghost">进入</button>
+        <button id="btn-refresh" class="ghost">刷新</button>
+      </div>
+      <div class="crumb" id="crumb"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card"><div class="card-title">子文件夹</div><div id="dirs" class="list"></div></div>
+      <div class="card"><div class="card-title">当前目录影片</div><div id="videos" class="list"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="row wrap">
+        <button id="btn-scan" class="primary">开始收集此目录（递归）</button>
+        <label class="check"><input type="checkbox" id="only-missing"> 只看缺中文字幕</label>
+        <span id="scan-summary" class="muted"></span>
+      </div>
+      <div id="scan-table"></div>
+    </div>
+  </section>
+
+  <section id="view-proxy" class="view hidden">
+    <div class="card">
+      <div class="card-title">代理设置</div>
+      <div class="form">
+        <label>类型
+          <select id="px-type">
+            <option value="none">不使用代理</option>
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+            <option value="socks5">SOCKS5</option>
+            <option value="socks4">SOCKS4</option>
+          </select>
+        </label>
+        <label>地址 <input id="px-host" placeholder="127.0.0.1"></label>
+        <label>端口 <input id="px-port" type="number" placeholder="7890"></label>
+        <label>用户名（可选）<input id="px-user" placeholder=""></label>
+        <label>密码（可选）<input id="px-pass" type="password" placeholder=""></label>
+      </div>
+      <div class="row wrap" style="margin-top:14px">
+        <button id="btn-save-proxy" class="primary">保存</button>
+        <button id="btn-test-proxy" class="ghost">测试代理</button>
+        <span id="proxy-result" class="muted"></span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">说明</div>
+      <p class="muted">支持 HTTP / HTTPS / SOCKS4 / SOCKS5 代理。填写地址与端口，如需认证再填用户名密码。测试按钮会通过该代理访问 api.ipify.org 获取出口 IP，并检测 SubtitleCat 是否可达。</p>
+    </div>
+  </section>
+
+  <section id="view-history" class="view hidden">
+    <div class="card">
+      <div class="row"><button id="btn-refresh-history" class="ghost">刷新</button></div>
+      <div id="history-table"></div>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="modal-title"></h3><button id="modal-close" class="ghost">✕</button></div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>
