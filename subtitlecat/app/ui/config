@@ -1,7 +1,7 @@
 {
     ".url": {
         "subtitlecat.Application": {
-            "title": "{display_name}",
+            "title": "让尘字幕助手",
             "icon": "images/icon_{0}.png",
             "type": "url",
             "protocol": "http",
