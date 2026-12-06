@@ -121,7 +121,7 @@ npm run build
 
 FnDepot 是社区外部源商店，收录方式是在一份 `fnpack.json`（V2 源）里登记你的应用，用户添加该源即可看到并安装：
 
-1. 在 GitHub 建一个“源仓库”（可与代码仓库分开），根目录放 `fnpack.json`；模板见 [deploy/fnpack.json](deploy/fnpack.json)。
+1. 本仓库根目录已放好 `fnpack.json`（模板另存 [deploy/fnpack.json](deploy/fnpack.json)），可直接把仓库地址 `https://github.com/lqyiwwx/feiniu-subtitles-tool` 作为 FnDepot 源添加；也可另建独立源仓库。
 2. 把 `subtitlecat.fpk` 上传到 GitHub Releases（例如 tag `v1.0.2`，资产名 `subtitlecat.fpk`），并把 `releases.<版本>.packages.x86.download_url` 指向上面的直链（GitHub Releases / 自有 CDN）。
 3. 准备 256×256 图标与 2–3 张界面截图（`icon_url`、`previews`）。
 4. 提交收录：到 https://github.com/EWEDLCM/FnDepot 提 Issue/PR，附上源地址与 `apps.subtitlecat` 条目；或直接把自己的源仓库地址给用户，在 FnDepot「添加源」里填 GitHub 仓库根地址即可（根目录必须有 `fnpack.json`）。
