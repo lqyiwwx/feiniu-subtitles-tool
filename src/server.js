@@ -98,7 +98,7 @@ async function runJob() {
 app.get('/api/health', function (req, res) {
   res.json({ ok: true, app: 'subtitlecat', version: APP_VERSION, platform: process.platform, node: process.version, uptime: Math.round(process.uptime()) });
 });
-app.get('/api/takeover/status', function (req, res) {
+app.get('/api/takeover/status', async function (req, res) {
   const cfg = loadConfig();
   const flags = cfg.takeover || { enabled: true, search: true, download: true };
   const dataDir = process.env.SC_DATA_DIR || process.env.TRIM_PKGVAR || path.join(__dirname, '..', 'data');
@@ -119,8 +119,21 @@ app.get('/api/takeover/status', function (req, res) {
   for (const c of staticCands) { try { if (fs.existsSync(path.join(c, 'index.html'))) { staticDir = c; break; } } catch (e) {} }
   let injected = false;
   if (staticDir) { try { injected = fs.readFileSync(path.join(staticDir, 'index.html'), 'utf8').indexOf('trim-inject.js') !== -1; } catch (e) {} }
-  // 真实判据：官方 socket 已被改名到 upstream（明确接管中），或 bridge 处理过 stream（lastMedia 有路径）
   const active = !!(upstreamExists || (lastMedia && lastMedia.path));
+  // 真实搜索探针：用最近影片番号实搜 SubtitleCat，定位「未搜索到字幕」根因
+  let searchProbe = null;
+  const rawBase = (lastMedia && (lastMedia.base || lastMedia.name)) || '';
+  const code = (String(rawBase).match(/([A-Za-z]{2,10})[-_ ]?(\d{2,6})/) || []);
+  const probeQuery = code ? (code[1].toUpperCase() + '-' + code[2]) : rawBase;
+  if (probeQuery) {
+    try {
+      const r = await searchAll(probeQuery, cfg.proxy);
+      searchProbe = { query: probeQuery, queries: r.queries || [], count: (r.results || []).length,
+        hasChinese: (r.results || []).some(function (x) { return /[\u4e00-\u9fa5]|\.zh|\.cn|chinese/i.test(x.name || ''); }),
+        errors: (r.errors || []).map(function (e) { return e.error || e.message || String(e); }).slice(0, 3),
+        sample: (r.results || []).slice(0, 3).map(function (x) { return x.name; }) };
+    } catch (e) { searchProbe = { query: probeQuery, count: 0, error: e.message }; }
+  }
   let hint = '';
   if (!flags.enabled) hint = '接管开关已关闭';
   else if (active) hint = '接管已生效：桥正在转发影视请求并注入字幕';
@@ -130,7 +143,7 @@ app.get('/api/takeover/status', function (req, res) {
   res.json({ ok: true, flags: flags, active: active,
     listen: listen, listenExists: listenExists, upstream: upstream, upstreamExists: upstreamExists,
     pid: pid, pidAlive: pidAlive, lastMedia: lastMedia, subtitleCount: subtitleCount,
-    staticDir: staticDir, injected: injected, logTail: logTail, hint: hint });
+    staticDir: staticDir, injected: injected, logTail: logTail, hint: hint, searchProbe: searchProbe });
 });
 app.get('/api/config', function (req, res) { res.json(loadConfig()); });
 app.post('/api/config', function (req, res) {

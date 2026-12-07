@@ -107,7 +107,9 @@ export async function getDetail(detailRef, proxy) {
 
 export function pickChinese(languages) {
   if (!languages || !languages.length) return null;
-  const score = function (l) {
+  const score = function (raw) {
+    // 详情页语言项可能是纯字符串（如 'zh-CN'），也可能是 {tag,language,url,...} 对象
+    const l = (typeof raw === 'string') ? { tag: raw, language: raw } : (raw || {});
     const t = String(l.tag || '').toLowerCase();
     const n = String(l.language || '').toLowerCase();
     if (t === 'zh-cn' || /chinese \(simplified\)/.test(n)) return 100;
@@ -117,7 +119,10 @@ export function pickChinese(languages) {
     return 0;
   };
   let best = null; let bs = 0;
-  for (const l of languages) { const sc = score(l); if (sc > bs) { bs = sc; best = l; } }
+  for (const l of languages) {
+    const sc = score(l);
+    if (sc > bs) { bs = sc; best = (typeof l === 'string') ? { tag: l, language: l, url: '', ext: '.srt' } : l; }
+  }
   return bs > 0 ? best : null;
 }
 
