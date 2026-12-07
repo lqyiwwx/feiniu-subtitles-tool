@@ -14,6 +14,8 @@ body{background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMa
 .t2{color:var(--muted);font-size:12px}
 .chip{font-size:12px;padding:5px 10px;border-radius:20px;background:var(--chip);color:var(--muted);border:1px solid var(--line)}
 .chip.on{color:#fff;background:var(--brand2);border-color:var(--brand)}
+.chip.version{color:var(--muted);background:var(--chip)}
+.chip.version.on{color:#fff;background:#2f6f4f;border-color:#3fa86f}
 .tabs{display:flex;gap:6px;padding:10px 20px 0;background:var(--bg)}
 .tabs button{border:1px solid var(--line);border-bottom:none;background:var(--panel);color:var(--muted);padding:9px 18px;border-radius:10px 10px 0 0;cursor:pointer;font-size:14px}
 .tabs button.active{background:var(--panel2);color:var(--text);font-weight:600}

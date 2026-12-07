@@ -20,6 +20,8 @@
       "icon_url": "https://cdn.jsdelivr.net/gh/lqyiwwx/feiniu-subtitles-tool@main/subtitlecat/app/ui/images/icon_256.png",
       "maintainer": "刘让尘",
       "maintainer_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool",
+      "distributor": "刘让尘",
+      "distributor_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool",
       "bug_report_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool/issues",
       "run_as": "package",
       "install_type": "",
@@ -27,23 +29,46 @@
       "service_port": "8797",
       "releases": {
         "1.0.5": {
+          "changelog": "GitHub Actions 自动编译；内置 Node 与 fnpack 下载；Release 附 SHA-256 校验文件。",
+          "updated_at": "2026-12-07T10:45:00+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.5/subtitlecat.fpk"
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.5/subtitlecat.fpk",
+              "sha256": "b4f8de134b563636d1c06d57c0a6f389c7e6a5433117beb91c0ef180ede312b8",
+              "size": 46773659
             }
           }
         },
         "1.0.4": {
+          "changelog": "在飞牛影视原位置接管字幕搜索与下载（可逆 socket 桥 + 前端注入）。",
+          "updated_at": "2026-12-07T10:40:00+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.4/subtitlecat.fpk"
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.4/subtitlecat.fpk",
+              "sha256": "aef01c9bb1ffa76969d635a9d7f4459f88126ad50bdc442811e2cba2046f3e30",
+              "size": 46774267
             }
           }
         },
         "1.0.3": {
+          "changelog": "更名让尘字幕助手，优化应用描述与 README。",
+          "updated_at": "2026-12-06T13:30:00+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.3/subtitlecat.fpk"
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.3/subtitlecat.fpk",
+              "sha256": "c976bb5206d95e87237b69aa01956112a1cd905607249887d243a421b9f22abe",
+              "size": 46768672
+            }
+          }
+        },
+        "1.0.6": {
+          "changelog": "面板显示当前版本号；作者统一为刘让尘；修正 FnDepot 在线更新元数据。",
+          "updated_at": "2026-12-07T12:45:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.6/subtitlecat.fpk",
+              "sha256": "ad021054d06b6831208a8b9a8bdf44a5b1d250deb896801d62cd6f71a6935d2c",
+              "size": 46772413
             }
           }
         }

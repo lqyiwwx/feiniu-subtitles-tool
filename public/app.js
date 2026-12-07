@@ -30,6 +30,13 @@
   function fillProxy(p) { p = p || {}; $('px-type').value = p.type || 'none'; $('px-host').value = p.host || ''; $('px-port').value = p.port || ''; $('px-user').value = p.username || ''; $('px-pass').value = p.password || ''; updateChip(p); }
   function readProxy() { return { type: $('px-type').value, host: $('px-host').value.trim(), port: $('px-port').value.trim(), username: $('px-user').value.trim(), password: $('px-pass').value }; }
   function loadConfig() { return api('/api/config').then(function (cfg) { state.proxy = cfg.proxy; fillProxy(cfg.proxy); }); }
+  function loadVersion() {
+    var c = $('version-chip');
+    return api('/api/health').then(function (h) {
+      state.version = h && h.version ? h.version : '未知';
+      if (c) { c.textContent = '当前版本：v' + state.version; c.className = 'chip version on'; }
+    }).catch(function () { if (c) { c.textContent = '当前版本：未知'; c.className = 'chip version'; } });
+  }
   function saveProxy() { return api('/api/config', { method: 'POST', body: { proxy: readProxy() } }).then(function (r) { state.proxy = r.config.proxy; updateChip(r.config.proxy); toast('代理设置已保存'); }).catch(function (e) { toast('保存失败：' + e.message, true); }); }
   function testProxy() {
     var el = $('proxy-result'); el.textContent = '测试中…';
@@ -208,5 +215,5 @@
   $('modal-close').addEventListener('click', closeModal);
   $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
 
-  loadConfig(); loadRoots(); loadHistory();
+  loadConfig(); loadVersion(); loadRoots(); loadHistory();
 })();
