@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var BASE = location.pathname.indexOf('/app/subtitlecat') === 0 ? '/app/subtitlecat' : '';
-  var state = { roots: [], path: null, hint: '', scanItems: [], activeVideo: null, proxy: null, pollTimer: null, lpTimer: null, lpFired: false, starTargets: {} };
+  var state = { roots: [], path: null, hint: '', scanItems: [], activeVideo: null, proxy: null, pollTimer: null, starTargets: {}, openRow: null, searchSnapshot: null };
 
   function api(path, opts) {
     opts = opts || {};
@@ -48,7 +48,6 @@
     if (!cn && /chinese/i.test(name)) cn = /traditional/i.test(name) ? '中文繁体' : '中文简体';
     return { tag: tag || '—', name: name || cn || '未知语言', cn: cn };
   }
-
   function updateChip(p) { var c = $('proxy-chip'); if (!c) return; if (!p || !p.type || p.type === 'none') { c.textContent = '代理：未设置'; c.className = 'chip'; } else { c.textContent = '代理：' + p.type + ' ' + (p.host || '') + ':' + (p.port || ''); c.className = 'chip on'; } }
   function fillProxy(p) { p = p || {}; $('px-type').value = p.type || 'none'; $('px-host').value = p.host || ''; $('px-port').value = p.port || ''; $('px-user').value = p.username || ''; $('px-pass').value = p.password || ''; updateChip(p); }
   function readProxy() { return { type: $('px-type').value, host: $('px-host').value.trim(), port: $('px-port').value.trim(), username: $('px-user').value.trim(), password: $('px-pass').value }; }
@@ -66,76 +65,68 @@
   function fillSchedule(cfg) {
     var s = cfg.schedule || {};
     $('sch-enabled').checked = !!s.enabled;
-    $('sch-mode').value = s.mode || 'daily';
+    $('sch-mode').value = s.realtime ? 'realtime' : (s.mode || 'daily');
+    if (!$('sch-mode').querySelector('option[value=realtime]')) {
+      var o = document.createElement('option'); o.value = 'realtime'; o.textContent = '实时检测新增'; $('sch-mode').appendChild(o);
+    }
     $('sch-weekday').value = String(s.weekday || 0);
     $('sch-monthday').value = s.monthday || 1;
     $('sch-time').value = s.time || '03:00';
     $('sch-autodl').checked = !!s.autoDownload;
+    $('sch-dl-mode').value = s.downloadMode || 'most';
     $('sch-max').value = s.maxDownload || 5;
+    $('sch-realtime').checked = !!s.realtime;
     toggleSchMode();
     var sel = $('sch-root');
-    sel.innerHTML = '<option value="">（默认第一个授权目录）</option>' + state.roots.map(function (p) { return '<option value="' + esc(p) + '"' + (p === s.root ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('');
+    var list = state.roots.slice();
+    (s.roots || []).forEach(function (p) { if (list.indexOf(p) === -1) list.push(p); });
+    if (s.root && list.indexOf(s.root) === -1) list.push(s.root);
+    sel.innerHTML = '<option value="">（默认第一个授权目录）</option>' + list.map(function (p) { return '<option value="' + esc(p) + '"' + (p === s.root ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('');
   }
   function toggleSchMode() {
-    var m = $('sch-mode').value;
+    var m = $('sch-realtime').checked ? 'realtime' : $('sch-mode').value;
     $('sch-weekday-wrap').classList.toggle('hidden', m !== 'weekly');
     $('sch-monthday-wrap').classList.toggle('hidden', m !== 'monthly');
+    $('sch-time').parentNode.classList.toggle('hidden', m === 'realtime');
   }
   function saveSchedule() {
-    var s = { enabled: $('sch-enabled').checked, mode: $('sch-mode').value, time: $('sch-time').value, weekday: Number($('sch-weekday').value), monthday: Number($('sch-monthday').value), root: $('sch-root').value, autoDownload: $('sch-autodl').checked, maxDownload: Number($('sch-max').value) };
+    var s = { enabled: $('sch-enabled').checked, mode: $('sch-realtime').checked ? 'realtime' : $('sch-mode').value,
+      realtime: $('sch-realtime').checked, time: $('sch-time').value, weekday: Number($('sch-weekday').value), monthday: Number($('sch-monthday').value),
+      root: $('sch-root').value, roots: $('sch-root').value ? [$('sch-root').value] : [], autoDownload: $('sch-autodl').checked,
+      downloadMode: $('sch-dl-mode').value, maxDownload: Number($('sch-max').value) };
     api('/api/config', { method: 'POST', body: { schedule: s } }).then(function () { $('sch-result').textContent = '✅ 已保存（' + new Date().toLocaleTimeString() + '）'; toast('定时设置已保存'); }).catch(function (e) { $('sch-result').textContent = '保存失败：' + e.message; });
   }
 
-  function loadConfig() {
-    return api('/api/config').then(function (cfg) { state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillSchedule(cfg); })
-      .catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); });
-  }
-  function loadVersion() {
-    var c = $('version-chip');
-    return api('/api/health').then(function (h) { state.version = h && h.version ? h.version : '未知'; if (c) { c.textContent = '当前版本：v' + state.version; c.className = 'chip version on'; } })
-      .catch(function () { if (c) { c.textContent = '当前版本：未知'; c.className = 'chip version'; } });
-  }
+  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillSchedule(cfg); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; $('scan-dl-mode').value = state.scanCfg.downloadMode || 'most'; } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
+  function loadVersion() { var c = $('version-chip'); return api('/api/health').then(function (h) { state.version = h && h.version ? h.version : '未知'; if (c) { c.textContent = '当前版本：v' + state.version; c.className = 'chip version on'; } }).catch(function () { if (c) { c.textContent = '当前版本：未知'; c.className = 'chip version'; } }); }
   function renderRoots() {
     var el = $('roots'); if (!el) return;
-    el.innerHTML = state.roots.length ? state.roots.map(function (p) {
-      var on = p === state.path;
-      return '<button class="rootchip' + (on ? ' active' : '') + '" data-action="pick-root" data-path="' + esc(p) + '">📁 ' + esc(p) + '</button>';
-    }).join('') : '<div class="empty">' + esc(state.hint || '尚未授权任何目录，请到飞牛应用设置里授权影片文件夹。') + '</div>';
-    var sel = $('sch-root');
-    if (sel) sel.innerHTML = '<option value="">（默认第一个授权目录）</option>' + state.roots.map(function (p) { return '<option value="' + esc(p) + '"' + (p === state.path ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('');
+    el.innerHTML = state.roots.length ? state.roots.map(function (p) { return '<button class="rootchip' + (p === state.path ? ' active' : '') + '" data-action="pick-root" data-path="' + esc(p) + '">📁 ' + esc(p) + '</button>'; }).join('') : '<div class="empty">' + esc(state.hint || '尚未授权任何目录，请到飞牛应用设置里授权影片文件夹。') + '</div>';
+    var sel = $('sch-root'); if (sel) { var v = sel.value; sel.innerHTML = '<option value="">（默认第一个授权目录）</option>' + state.roots.map(function (p) { return '<option value="' + esc(p) + '">' + esc(p) + '</option>'; }).join(''); sel.value = v; }
   }
-  function loadRoots() {
-    return api('/api/roots').then(function (r) {
-      state.roots = r.roots || []; state.hint = r.hint || '';
-      if (!state.path && state.roots.length) state.path = state.roots[0];
-      renderRoots();
-    }).catch(function (e) { state.roots = []; renderRoots(); toast('目录加载失败：' + e.message, true); });
-  }
+  function loadRoots() { return api('/api/roots').then(function (r) { state.roots = r.roots || []; state.hint = r.hint || ''; if (!state.path && state.roots.length) state.path = state.roots[0]; renderRoots(); if (state.cfgLoaded) fillSchedule(state.cfg); }).catch(function (e) { state.roots = []; renderRoots(); toast('目录加载失败：' + e.message, true); }); }
 
-  function setScanButton(stateName) {
-    var b = $('btn-scan');
-    if (stateName === 'scanning') { b.textContent = '⏸ 暂停扫描'; b.className = 'warn'; }
-    else if (stateName === 'paused') { b.textContent = '▶ 继续扫描'; b.className = 'primary'; }
-    else { b.textContent = '▶ 开始扫描'; b.className = 'primary'; }
+  function setScanButton(s) {
+    var b = $('btn-scan'), stop = $('btn-stop');
+    if (s.state === 'scanning') { b.textContent = '⏸ 暂停扫描'; b.className = 'warn'; stop.classList.remove('hidden'); }
+    else if (s.state === 'paused') { b.textContent = '▶ 继续扫描'; b.className = 'primary'; stop.classList.remove('hidden'); }
+    else if (s.state === 'done' || s.state === 'stopped') { b.textContent = '↻ 重新扫描'; b.className = 'primary'; stop.classList.add('hidden'); }
+    else { b.textContent = '▶ 开始扫描'; b.className = 'primary'; stop.classList.add('hidden'); }
+    state.scanState = s.state;
   }
   function pollScan() {
-    api('/api/scan/status').then(function (s) {
-      setScanButton(s.state);
+    return api('/api/scan/status').then(function (s) {
+      setScanButton(s);
       var pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
       $('scan-progress').style.width = pct + '%';
       if (s.state === 'scanning' || s.state === 'paused') {
         $('scan-summary').textContent = '扫描中 ' + s.done + '/' + s.total + (s.state === 'paused' ? '（已暂停）' : '') + '…';
       } else if (s.state === 'done') {
-        $('scan-summary').textContent = '扫描完成';
-        state.pollTimer && clearInterval(state.pollTimer); state.pollTimer = null;
-        loadScanResult();
-      } else if (s.state === 'idle' && s.err) {
-        $('scan-summary').textContent = '扫描失败：' + s.err;
-        state.pollTimer && clearInterval(state.pollTimer); state.pollTimer = null;
-      }
+        $('scan-summary').textContent = '扫描完成'; state.pollTimer && clearInterval(state.pollTimer); state.pollTimer = null; loadScanResult();
+      } else if (s.state === 'idle' && s.err) { $('scan-summary').textContent = '扫描失败：' + s.err; state.pollTimer && clearInterval(state.pollTimer); state.pollTimer = null; }
     }).catch(function () {});
   }
-  function startPolling() { if (state.pollTimer) clearInterval(state.pollTimer); state.pollTimer = setInterval(pollScan, 700); pollScan(); }
+  function startPolling() { if (state.pollTimer) clearInterval(state.pollTimer); state.pollTimer = setInterval(pollScan, 700); return pollScan(); }
   function toggleScan() {
     api('/api/scan/status').then(function (s) {
       if (s.state === 'scanning') api('/api/scan/pause', { method: 'POST' }).then(pollScan);
@@ -143,13 +134,14 @@
       else startScan();
     });
   }
-  function startScan(path) {
-    var p = path || state.path || (state.roots[0]);
+  function stopScan() { api('/api/scan/stop', { method: 'POST' }).then(function () { state.pollTimer && clearInterval(state.pollTimer); state.pollTimer = null; pollScan(); }); }
+  function startScan() {
+    var p = state.path || state.roots[0];
     if (!p) { toast('请先授权或选择目录', true); return; }
     state.path = p; renderRoots();
-    api('/api/scan/start', { method: 'POST', body: { path: p, onlyMissing: $('only-missing').checked } }).then(function () {
-      $('scan-summary').textContent = '扫描中…'; startPolling();
-    }).catch(function (e) { toast('启动失败：' + e.message, true); });
+    var auto = !!($('scan-autodl') && $('scan-autodl').checked);
+    var mode = $('scan-dl-mode') ? $('scan-dl-mode').value : 'none';
+    api('/api/scan/start', { method: 'POST', body: { path: p, onlyMissing: $('only-missing').checked, autoDownload: auto, downloadMode: mode === 'none' ? 'most' : mode } }).then(function () { $('scan-summary').textContent = '扫描中…'; startPolling(); }).catch(function (e) { toast('启动失败：' + e.message, true); });
   }
   function loadScanResult() {
     return api('/api/scan/result').then(function (r) {
@@ -166,13 +158,12 @@
       var sub = v.hasChinese ? '<span class="tag ok">存在中文字幕</span>' : (v.hasSubtitle ? '<span class="tag warn">有字幕·无中文</span>' : '<span class="tag no">不存在字幕</span>');
       var dl = v.downloadedCount ? ' <span class="tag ok">已下载 ' + v.downloadedCount + '</span>' : '';
       var full = volPath(v.path);
-      return '<tr><td data-label="影片名称"><div class="namecell" data-action="copy-path" data-path="' + esc(full) + '" title="长按复制完整路径">' + esc(v.name) + '</div></td>' +
+      return '<tr><td data-label="影片名称"><div class="namecell" data-action="copy-path" data-path="' + esc(full) + '" title="点击复制完整路径">' + esc(v.name) + '</div></td>' +
         '<td data-label="字幕状态"><button class="tagbtn" data-action="subtitle-list" data-idx="' + idx + '" title="查看字幕列表">' + sub + '</button>' + dl + '</td>' +
         '<td data-label="操作"><button class="primary sm" data-action="search-scan" data-idx="' + idx + '">搜索字幕</button></td></tr>';
     }).join('');
     $('scan-table').innerHTML = '<table class="tbl"><thead><tr><th>影片名称</th><th>字幕状态</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
-
   function openSearchFor(v) {
     state.activeVideo = v;
     openModal('搜索字幕 · ' + v.base);
@@ -184,9 +175,10 @@
     var av = state.activeVideo; if (!av) return;
     $('search-status').textContent = '搜索中…'; $('search-results').innerHTML = '';
     api('/api/search', { method: 'POST', body: { query: q, dir: av.dir, base: av.base } }).then(function (r) {
+      state.searchSnapshot = r.results || [];
       var parts = ['已搜索：' + (r.queries || []).join(' / ')];
       if (r.errors && r.errors.length) parts.push('部分失败：' + r.errors.length + ' 项');
-      $('search-status').textContent = parts.join(' · '); renderResults(r.results || []);
+      $('search-status').textContent = parts.join(' · '); renderResults(state.searchSnapshot);
     }).catch(function (e) { $('search-status').textContent = '搜索失败：' + e.message; });
   }
   function renderResults(list) {
@@ -198,22 +190,28 @@
       var dlMeta = r.downloaded ? '<div class="r-meta dl-meta">本地文件：' + esc(r.downloadedFile || '—') + '</div><div class="r-meta dl-meta">下载时间：' + esc(fmtTime(r.downloadedTime) || '—') + '</div>' : '';
       var star = r.downloaded ? '<button class="ghost sm star' + (r.starred ? ' on' : '') + '" data-action="star" data-id="' + esc(r.downloadedId || '') + '" data-file="' + esc(r.downloadedFile || '') + '" data-star="' + (r.starred ? '0' : '1') + '" title="' + (r.starred ? '取消精品标记' : '标记为精品字幕') + '">' + (r.starred ? '★' : '☆') + '</button>' : '';
       var key = 's' + i; state.starTargets[key] = { id: r.downloadedId || '', file: r.downloadedFile || '' };
-      return '<div class="result"><div class="r-main"><div class="r-name"><a class="orig-link" href="' + esc(r.url || ('https://www.subtitlecat.com/' + r.href)) + '" target="_blank" rel="noopener">' + esc(r.name || r.sourceName || 'SubtitleCat 字幕') + ' ↗</a> ' + dl + ' ' + vote + '</div><div class="r-meta">' + meta + '</div>' + dlMeta + '</div>' +
-        '<div class="r-actions">' + star + '<button class="ghost sm" data-action="detail" data-href="' + esc(r.href) + '">选语言</button><button class="primary sm" data-action="dl-cn" data-href="' + esc(r.href) + '" data-name="' + esc(r.name) + '">下载中文</button></div></div>';
+      var href = r.url || ('https://www.subtitlecat.com/' + r.href);
+      return '<div class="result"><div class="r-main"><div class="r-name"><a class="orig-link" href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(r.name || r.sourceName || 'SubtitleCat 字幕') + ' ↗</a> ' + dl + ' ' + vote + '</div><div class="r-meta">' + meta + '</div>' + dlMeta + '</div>' +
+        '<div class="r-actions">' + star + '<button class="ghost sm" data-action="lang-toggle" data-row="' + i + '">▼ 选语言</button><button class="primary sm" data-action="dl-cn" data-href="' + esc(r.href) + '" data-name="' + esc(r.name) + '">下载中文</button></div>' +
+        '<div class="lang-drop hidden" id="lang-row-' + i + '"></div></div>';
     }).join('');
   }
-  function showDetail(href) {
-    var dst = $('detail-panel');
-    if (!dst) { dst = document.createElement('div'); dst.id = 'detail-panel'; $('modal-body').appendChild(dst); }
-    dst.innerHTML = '<div class="muted">加载语言…</div>';
-    api('/api/detail', { method: 'POST', body: { href: href } }).then(function (d) {
+  function toggleLangRow(i) {
+    var el = $('lang-row-' + i); if (!el) return;
+    if (!el.classList.contains('hidden')) { el.classList.add('hidden'); state.openRow = null; return; }
+    if (state.openRow != null) { var old = $('lang-row-' + state.openRow); if (old) old.classList.add('hidden'); }
+    state.openRow = i; el.classList.remove('hidden');
+    if (el.dataset.loaded === '1') return;
+    el.innerHTML = '<div class="muted">加载语言…</div>'; el.dataset.loaded = '1';
+    var r = state.searchSnapshot && state.searchSnapshot[i];
+    api('/api/detail', { method: 'POST', body: { href: r.href } }).then(function (d) {
       var items = (d.languages || []).map(function (l) {
         var lb = langLabel(l);
-        var cn = lb.cn ? '<span class="tag ok">' + esc(lb.cn) + '</span>' : '';
-        return '<button class="langcard" data-action="dl-lang" data-href="' + esc(href) + '" data-tag="' + esc(l.tag) + '" title="点击下载 ' + esc(lb.cn || lb.name) + '"><span class="langcode">' + esc(lb.tag) + '</span><span class="langname">' + esc(lb.name) + '</span>' + cn + '</button>';
+        var label = lb.cn ? (lb.tag + ' ' + lb.cn) : lb.tag;
+        return '<button class="langcard" data-action="dl-lang" data-href="' + esc(r.href) + '" data-tag="' + esc(l.tag) + '" title="点击下载 ' + esc(label) + '">' + esc(label) + '</button>';
       }).join('');
-      dst.innerHTML = '<div class="detail-title">' + esc(d.title || '') + ' · 点语言即下载</div><div class="lang-grid">' + (items || '<div class="empty">无可用下载语言</div>') + '</div><button class="ghost sm" data-action="close-detail" style="margin-top:10px">收起</button>';
-    }).catch(function (e) { dst.innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; });
+      el.innerHTML = '<div class="lang-grid">' + (items || '<div class="empty">无可用下载语言</div>') + '</div>';
+    }).catch(function (e) { el.innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; });
   }
   function fmtSize(n) { n = Number(n || 0); if (!n) return '—'; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
   function fmtTime(t) { if (!t) return ''; try { return new Date(t).toLocaleString(); } catch (e) { return ''; } }
@@ -221,8 +219,11 @@
     if (!h || !h.id) return '';
     return '<button class="ghost sm star' + (h.star ? ' on' : '') + '" data-action="star" data-id="' + esc(h.id) + '" data-file="' + esc(h.fileName || '') + '" data-star="' + (h.star ? '0' : '1') + '" title="' + (h.star ? '取消精品标记' : '标记为精品字幕') + '">' + (h.star ? '★' : '☆') + '</button>';
   }
-  function subRow(h, loc) {
-    var name = (loc && loc.name) || (h && h.fileName) || '';
+  function subRow(h, loc, src) {
+    var sa = state.activeVideo;
+    var srcName = (src && src.name) || (h && h.sourceName) || '';
+    var url = (src && (src.url || (src.href ? 'https://www.subtitlecat.com/' + String(src.href).replace(/^\//, '') : ''))) || (h && h.pageUrl) || '';
+    var nm = srcName ? (url ? '<a class="orig-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(srcName) + ' ↗</a>' : esc(srcName)) : '<span class="muted">' + esc((loc && loc.name) || (h && h.fileName) || '') + '</span>';
     var lang = (loc && loc.lang) || (h && h.langTag) || '';
     var cn = (loc && loc.isChinese) || (h && /^zh/i.test(String(h.langTag || '')));
     var size = (loc && loc.size != null) ? loc.size : (h && h.bytes);
@@ -230,43 +231,42 @@
     var starred = (loc && loc.star) || (h && h.star);
     var tag = cn ? '<span class="tag ok">中文</span>' : '<span class="tag">' + esc(lang || '未知') + '</span>';
     var origin = h ? (h.auto ? '<span class="tag q">定时下载</span>' : '<span class="tag ok">手动下载</span>') : '<span class="tag">本地</span>';
-    var meta = [size != null ? ('大小 ' + fmtSize(size)) : '', time ? ('下载 ' + fmtTime(time)) : ''].filter(Boolean).map(esc).join(' · ');
-    var nm = h && h.pageUrl ? '<a class="orig-link" href="' + esc(h.pageUrl) + '" target="_blank" rel="noopener">' + esc(name) + ' ↗</a>' : esc(name);
-    var rename = loc && !/\.(zh|zh-cn|zh-tw)\./i.test(loc.name) ? '<button class="ghost sm" data-action="rename" data-file="' + esc(loc.name) + '">重命名为规范名</button>' : '';
+    var meta = [size != null ? ('大小 ' + fmtSize(size)) : '', time ? ('下载 ' + fmtTime(time)) : '', loc && loc.name ? ('本地文件：' + esc(loc.name)) : ''].filter(Boolean).join(' · ');
+    var rename = loc && sa && !/\.(zh|zh-cn|zh-tw)(\.\d+)?\./i.test(loc.name) ? '<button class="ghost sm" data-action="rename" data-file="' + esc(loc.name) + '">重命名为规范名</button>' : '';
     return '<div class="result"><div class="r-main"><div class="r-name">' + nm + ' ' + (starred ? '<span class="tag star-tag">★ 精品</span>' : '') + ' ' + tag + ' ' + origin + '</div><div class="r-meta">' + meta + '</div></div><div class="r-actions">' + starButton(h) + rename + '</div></div>';
   }
-  function openSubtitleList(v) {
-    state.activeVideo = v;
-    openModal('字幕列表 · ' + v.base);
-    $('modal-body').innerHTML = '<div class="muted">加载中…</div>';
-    api('/api/subtitles?dir=' + encodeURIComponent(v.dir) + '&base=' + encodeURIComponent(v.base)).then(function (d) {
+  function refreshSubtitleList(v) {
+    if (!v) return;
+    return api('/api/subtitles?dir=' + encodeURIComponent(v.dir) + '&base=' + encodeURIComponent(v.base)).then(function (d) {
       var locals = d.local || [], onlines = d.online || [], used = {}, rows = [];
       onlines.forEach(function (h) {
         var li = -1;
         for (var i = 0; i < locals.length; i++) { if (!used[i] && locals[i].name === h.fileName) { li = i; break; } }
         if (li >= 0) used[li] = true;
-        rows.push(subRow(h, li >= 0 ? locals[li] : null));
+        var src = null;
+        var srcs = (state.scanItems || []).filter(function (x) { return x.dir === v.dir && x.base === v.base; })[0];
+        if (srcs && srcs.downloadedSources) src = srcs.downloadedSources.filter(function (x) { return x.name === h.sourceName || x.href === h.sourceHref || x.url === h.sourceUrl; })[0];
+        rows.push(subRow(h, li >= 0 ? locals[li] : null, src));
       });
-      locals.forEach(function (s, i) { if (!used[i]) rows.push(subRow(null, s)); });
-      $('modal-body').innerHTML = rows.length ? ('<div class="list-tip">一条字幕一行；本地文件与已下载记录自动合并；☆ 加精品标记</div>' + rows.join('')) : '<div class="empty">暂无字幕，点字幕状态旁按钮搜索并下载</div>';
+      locals.forEach(function (s, i) { if (!used[i]) rows.push(subRow(null, s, null)); });
+      $('modal-body').innerHTML = rows.length ? ('<div class="list-tip">搜索结果名称即原页链接；本地文件与下载记录合并同行；☆ 加精品标记</div>' + rows.join('')) : '<div class="empty">暂无字幕，点字幕状态旁按钮搜索并下载</div>';
     }).catch(function (e) { $('modal-body').innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; });
   }
+  function openSubtitleList(v) { state.activeVideo = v; openModal('字幕列表 · ' + v.base); $('modal-body').innerHTML = '<div class="muted">加载中…</div>'; return refreshSubtitleList(v); }
   function doDownload(href, tag, name) {
     var av = state.activeVideo; if (!av) return;
     toast('下载中…');
     api('/api/download', { method: 'POST', body: Object.assign({ dir: av.dir, base: av.base, href: href, onExisting: 'keep' }, tag ? { tag: tag } : {}, name ? { sourceName: name } : {}) }).then(function (r) {
       toast('✅ 已保存：' + r.fileName);
       loadScanResult().then(function () {
-        if (!$('modal').classList.contains('hidden') && state.activeVideo && state.activeVideo.base === av.base) openSubtitleList(av);
+        if (!$('modal').classList.contains('hidden') && state.activeVideo && state.activeVideo.base === av.base) refreshSubtitleList(av);
       });
       loadHistory();
     }).catch(function (e) { toast('下载失败：' + e.message, true); });
   }
   function doRename(file) {
     var av = state.activeVideo; if (!av) return;
-    api('/api/rename-existing', { method: 'POST', body: { dir: av.dir, base: av.base, file: file } }).then(function (r) {
-      toast(r.unchanged ? '已是规范名' : ('已重命名 → ' + r.to)); openSubtitleList(av); loadScanResult();
-    }).catch(function (e) { toast('重命名失败：' + e.message, true); });
+    api('/api/rename-existing', { method: 'POST', body: { dir: av.dir, base: av.base, file: file } }).then(function (r) { toast(r.unchanged ? '已是规范名' : ('已重命名 → ' + r.to)); refreshSubtitleList(av); loadScanResult(); }).catch(function (e) { toast('重命名失败：' + e.message, true); });
   }
   function doStar(id, file, wantStar) {
     var av = state.activeVideo; if (!av) return;
@@ -275,13 +275,14 @@
       var modal = $('modal');
       if (!modal.classList.contains('hidden')) {
         var title = $('modal-title').textContent || '';
-        if (title.indexOf('搜索字幕') === 0) { if (state.activeVideo) openSearchFor(state.activeVideo); }
-        else if (state.activeVideo) openSubtitleList(state.activeVideo);
+        if (title.indexOf('搜索字幕') === 0 && state.searchSnapshot) {
+          for (var i = 0; i < state.searchSnapshot.length; i++) { var row = state.searchSnapshot[i]; if (row.downloadedId === id) { row.starred = !!r.star; row.downloadedFile = r.fileName; } }
+          renderResults(state.searchSnapshot);
+        } else refreshSubtitleList(av);
       }
       loadScanResult(); loadHistory();
     }).catch(function (e) { toast('标记失败：' + e.message, true); });
   }
-
   function loadHistory() {
     Promise.all([api('/api/history'), api('/api/autolog')]).then(function (rs) {
       var items = rs[0].items || [];
@@ -295,57 +296,27 @@
     }).catch(function (e) { toast('加载记录失败：' + e.message, true); });
   }
 
-  document.addEventListener('pointerdown', function (ev) {
-    var t = ev.target.closest ? ev.target.closest('[data-action="copy-path"]') : null;
-    if (!t) return;
-    state.lpFired = false;
-    clearTimeout(state.lpTimer);
-    state.lpTimer = setTimeout(function () {
-      state.lpFired = true;
-      var p = t.getAttribute('data-path') || '';
-      copyText(p).then(function () { toast('已复制路径：' + p); }).catch(function () { toast('复制失败：' + p, true); });
-    }, 600);
-  });
-  ['pointerup', 'pointercancel', 'pointermove'].forEach(function (n) {
-    document.addEventListener(n, function () { clearTimeout(state.lpTimer); state.lpTimer = null; });
-  });
-  document.addEventListener('contextmenu', function (ev) {
-    var t = ev.target.closest ? ev.target.closest('[data-action]') : null;
-    if (t && (t.getAttribute('data-action') === 'copy-path' || t.getAttribute('data-action') === 'star')) ev.preventDefault();
-  });
-
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest ? ev.target.closest('[data-action]') : null;
     if (!t) return;
     var a = t.getAttribute('data-action');
-    if (a === 'copy-path') return;
-    if (a === 'pick-root') {
-      state.path = t.getAttribute('data-path'); renderRoots();
-      var sel = $('sch-root'); if (sel) sel.value = state.path || '';
-    }
+    if (a === 'copy-path') { var p = t.getAttribute('data-path') || ''; copyText(p).then(function () { toast('已复制路径：' + p); }).catch(function () { toast('复制失败：' + p, true); }); }
+    else if (a === 'pick-root') { state.path = t.getAttribute('data-path'); renderRoots(); var sel = $('sch-root'); if (sel) sel.value = state.path || ''; }
     else if (a === 'search-scan') { var idx = parseInt(t.getAttribute('data-idx'), 10); var sv = state.scanItems[idx]; if (sv) openSearchFor(sv); }
     else if (a === 'subtitle-list') { var i2 = parseInt(t.getAttribute('data-idx'), 10); var sv2 = state.scanItems[i2]; if (sv2) openSubtitleList(sv2); }
     else if (a === 'do-search') { doSearch($('q-input').value.trim()); }
-    else if (a === 'detail') { showDetail(t.getAttribute('data-href')); }
+    else if (a === 'lang-toggle') { toggleLangRow(parseInt(t.getAttribute('data-row'), 10)); }
     else if (a === 'dl-cn') { doDownload(t.getAttribute('data-href'), '', t.getAttribute('data-name')); }
     else if (a === 'dl-lang') { doDownload(t.getAttribute('data-href'), t.getAttribute('data-tag'), ''); }
     else if (a === 'star') { doStar(t.getAttribute('data-id'), t.getAttribute('data-file'), t.getAttribute('data-star') !== '0'); }
-    else if (a === 'close-detail') { var d = $('detail-panel'); if (d) d.remove(); }
     else if (a === 'rename') { doRename(t.getAttribute('data-file')); }
   });
-  document.querySelectorAll('.tabs button').forEach(function (b) {
-    b.addEventListener('click', function () {
-      document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.remove('active'); });
-      b.classList.add('active');
-      var name = b.getAttribute('data-tab');
-      document.querySelectorAll('.view').forEach(function (v) { v.classList.add('hidden'); });
-      $('view-' + name).classList.remove('hidden');
-      if (name === 'history') loadHistory();
-    });
-  });
+  document.addEventListener('contextmenu', function (ev) { var t = ev.target.closest ? ev.target.closest('[data-action]') : null; if (t && (t.getAttribute('data-action') === 'copy-path' || t.getAttribute('data-action') === 'star')) ev.preventDefault(); });
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.remove('active'); }); b.classList.add('active'); var name = b.getAttribute('data-tab'); document.querySelectorAll('.view').forEach(function (v) { v.classList.add('hidden'); }); $('view-' + name).classList.remove('hidden'); if (name === 'history') loadHistory(); }); });
   $('btn-scan').addEventListener('click', toggleScan);
-  $('btn-rescan').addEventListener('click', function () { api('/api/scan/stop', { method: 'POST' }).then(function () { setTimeout(function () { startScan(); }, 200); }); });
+  $('btn-stop').addEventListener('click', stopScan);
   $('sch-mode').addEventListener('change', toggleSchMode);
+  $('sch-realtime').addEventListener('change', toggleSchMode);
   $('btn-save-schedule').addEventListener('click', saveSchedule);
   $('px-type').addEventListener('change', function () { updateChip(readProxy()); });
   $('btn-save-proxy').addEventListener('click', saveProxy);
@@ -353,6 +324,5 @@
   $('btn-refresh-history').addEventListener('click', loadHistory);
   $('modal-close').addEventListener('click', closeModal);
   $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
-
-  Promise.allSettled([loadConfig(), loadVersion(), loadRoots(), loadScanResult()]).then(pollScan);
+  Promise.allSettled([loadConfig().then(function () { state.cfgLoaded = true; if (state.roots.length) fillSchedule(state.cfgCache); }), loadVersion(), loadRoots().then(function () { if (state.cfgLoaded) fillSchedule(state.cfgCache); }), loadScanResult()]).then(pollScan);
 })();

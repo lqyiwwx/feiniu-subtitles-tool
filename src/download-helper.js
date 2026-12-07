@@ -3,7 +3,7 @@ import path from 'node:path';
 import { loadConfig } from './config.js';
 import { getDetail, pickChinese, downloadSubtitle } from './subtitlecat.js';
 import { listSubtitles } from './scan.js';
-import { standardSubName, extOf, bufferToText, normalizeSrt } from './naming.js';
+import { standardSubName, nextAvailableSubName, extOf, bufferToText, normalizeSrt } from './naming.js';
 import { addHistory, normPath } from './history.js';
 import { isUnderAllowedFn } from './server-path.js';
 
@@ -35,12 +35,7 @@ export async function performDownload(href, dir, base, opts) {
       if (e.name !== std) { try { fs.renameSync(e.path, path.join(targetDir, std)); renamed.push({ from: e.name, to: std }); } catch (err) {} }
     }
   }
-  let savedName = standardSubName(base, langTag, ext);
-  if (fs.existsSync(path.join(targetDir, savedName)) && mode === 'keep') {
-    let i = 1;
-    while (fs.existsSync(path.join(targetDir, standardSubName(base, langTag + '.' + i, ext)))) i++;
-    savedName = standardSubName(base, langTag + '.' + i, ext);
-  }
+  let savedName = mode === 'overwrite' ? standardSubName(base, langTag, ext) : nextAvailableSubName(targetDir, base, langTag, ext);
   const outPath = path.join(targetDir, savedName);
   fs.writeFileSync(outPath, text, 'utf8');
   const rec = addHistory({

@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 const VIDEO_EXTS = ['.strm', '.mp4', '.mkv', '.avi', '.wmv', '.mov', '.m4v', '.ts', '.m2ts', '.mts', '.mpg', '.mpeg', '.flv', '.webm', '.rmvb', '.rm', '.divx', '.3gp'];
 const SUB_EXTS = ['.srt', '.ass', '.ssa', '.sub', '.vtt', '.smi', '.idx', '.ttml', '.sbv'];
 
@@ -72,6 +75,16 @@ export function standardSubName(base, langTag, ext) {
   if (/^zh[-_]cn$/i.test(tag) || /^chs$/i.test(tag)) tag = 'zh';
   const e = (ext || '.srt').toLowerCase();
   return base + '.' + tag + e;
+}
+// 若目标已存在，生成 base.<lang>.<n>.srt 序号名（点序号，Plex/Emby/Jellyfin/VLC 都能作为同一影片的外挂字幕自动读取）
+export function nextAvailableSubName(targetDir, base, langTag, ext) {
+  const first = standardSubName(base, langTag, ext);
+  try { if (!fs.existsSync(path.join(targetDir, first))) return first; } catch (e) { return first; }
+  for (let i = 1; i < 10000; i++) {
+    const n = standardSubName(base, String(langTag) + '.' + i, ext);
+    try { if (!fs.existsSync(path.join(targetDir, n))) return n; } catch (e) { return n; }
+  }
+  return first;
 }
 
 export function bufferToText(buf) {

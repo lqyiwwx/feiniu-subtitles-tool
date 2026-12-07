@@ -79,6 +79,7 @@ input:focus,select:focus{border-color:var(--brand)}
 .dl-meta{color:#a7f3d0;font-size:12px}
 button.star{color:#fcd34d;border-color:rgba(245,158,11,.4);font-size:17px;line-height:1;min-width:34px}
 button.star.on{background:rgba(245,158,11,.18);border-color:#fbbf24}
+.lang-drop{width:100%;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
 .lang-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .langcard{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;min-height:78px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
 .langcard:hover{border-color:var(--brand);background:#263244}

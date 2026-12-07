@@ -12,6 +12,7 @@ import { splitPaths, existingDirs, isFnOSRuntime, getAllowedRoots, isUnderAllowe
 import { performDownload } from './download-helper.js';
 import { saveScan, loadScan, appendAutoLog, listAutoLog } from './scanstore.js';
 import { startScheduler, resetLastFire } from './scheduler.js';
+import { nextAvailableSubName } from './naming.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let APP_VERSION = '1.0.0';
@@ -32,9 +33,9 @@ function isUnderAllowed(p) { return isUnderAllowedFn(p); }
 // ---------- scan job state machine ----------
 let job = { state: 'idle', total: 0, done: 0, items: [], root: '', onlyMissing: false, err: '' };
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-function jobStart(root, onlyMissing) {
+function jobStart(root, onlyMissing, autoDownload, downloadMode, maxDownload) {
   if (job.state === 'scanning' || job.state === 'paused') return false;
-  job = { state: 'scanning', total: 0, done: 0, items: [], root: root, onlyMissing: !!onlyMissing, err: '' };
+  job = { state: 'scanning', total: 0, done: 0, items: [], root: root, onlyMissing: !!onlyMissing, autoDownload: !!autoDownload, downloadMode: downloadMode || 'most', maxDownload: maxDownload || 10, err: '' };
   runJob();
   return true;
 }
@@ -69,6 +70,20 @@ async function runJob() {
       items: job.items
     };
     saveScan(final);
+    if (job.autoDownload) {
+      const max = Math.max(1, Number(job.maxDownload || 10));
+      let count = 0;
+      for (const it of final.items) {
+        if (count >= max) break;
+        if (it.hasChinese) continue;
+        try {
+          const q = (it.base.match(/([A-Za-z]{2,10})[-_ ]?(\d{2,6})/) || []);
+          const query = q ? (q[1] + '-' + q[2]) : it.base;
+          count += await autoDownloadForItem(it, job.downloadMode, query, { mode: 'scan' });
+        } catch (e) { appendAutoLog({ status: 'error', dir: it.dir, base: it.base, error: e.message }); }
+      }
+      appendAutoLog({ status: 'finish', downloaded: count, max: max, mode: 'scan' });
+    }
     job.state = 'done';
     console.log('[scan] done', final.total, 'items');
   } catch (e) {
@@ -107,7 +122,8 @@ app.post('/api/scan/start', function (req, res) {
   const root = path.resolve(body.path || roots[0]);
   if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) return res.status(400).json({ error: '目录不存在：' + root });
   if (!isUnderAllowed(root)) return res.status(403).json({ error: '该目录不在授权范围内' });
-  const started = jobStart(root, body.onlyMissing);
+  if (body.autoDownload !== undefined || body.downloadMode !== undefined) saveConfig({ scan: { autoDownload: !!body.autoDownload, downloadMode: body.downloadMode || 'most' } });
+  const started = jobStart(root, body.onlyMissing, body.autoDownload, body.downloadMode, body.maxDownload);
   res.json({ ok: true, started, state: job.state });
 });
 app.post('/api/scan/pause', function (req, res) {
@@ -142,6 +158,7 @@ app.get('/api/scan/result', function (req, res) {
       it.hasChinese = hasChinese;
       it.downloadedCount = ids.size;
       it.downloadedIds = Array.from(ids);
+      it.downloadedSources = historyForVideo(it.dir, it.base).map(function (h) { return { name: h.sourceName || h.fileName || '', url: h.sourceUrl || '', href: h.sourceHref || '', time: h.time }; });
     } catch (e) {}
   }
   const result = changed ? saveScan(cached) : cached;
@@ -170,7 +187,7 @@ app.get('/api/subtitles', function (req, res) {
         auto: !!h.auto, star: !!h.star, pageUrl: h.sourceUrl || (h.sourceHref ? ('https://www.subtitlecat.com/' + String(h.sourceHref).replace(/^\//, '')) : '')
       };
     });
-    res.json({ dir: dir, base: base, local: local, online: online });
+    res.json({ dir: dir, base: base, local: local, online: online, searchHrefById: online.reduce(function (m, h) { if (h.id && h.sourceHref) m[h.id] = h.sourceHref; return m; }, {}) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -227,7 +244,14 @@ app.post('/api/rename-existing', function (req, res) {
     let to = base + '.' + lang + (extOf(file) || '.srt');
     if (file === to) return res.json({ ok: true, unchanged: true, to: to });
     const toPath = path.join(dir, to);
-    if (fs.existsSync(toPath) && path.resolve(toPath) !== path.resolve(from)) return res.status(409).json({ error: '目标文件名已存在：' + to });
+    if (fs.existsSync(toPath) && path.resolve(toPath) !== path.resolve(from)) {
+      const ext = extOf(to) || '.srt';
+      let numbered = to;
+      for (let i = 1; i < 10000; i++) { numbered = base + '.' + lang + '.' + i + ext; if (!fs.existsSync(path.join(dir, numbered))) break; }
+      const np = path.join(dir, numbered);
+      fs.renameSync(from, np);
+      return res.json({ ok: true, from: file, to: numbered });
+    }
     fs.renameSync(from, toPath);
     res.json({ ok: true, from: file, to: to });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -260,8 +284,14 @@ app.post('/api/star', function (req, res) {
     const targetName = applyStar(path.basename(full), wantStar);
     const target = path.join(dir, targetName);
     if (target !== full) {
-      if (fs.existsSync(target)) return res.status(409).json({ error: '目标文件名已存在：' + targetName });
-      fs.renameSync(full, target);
+      if (fs.existsSync(target)) {
+        const ext = path.extname(targetName);
+        const stem = targetName.slice(0, targetName.length - ext.length);
+        let n = 1, alt = stem + '.' + n + ext;
+        while (fs.existsSync(path.join(dir, alt))) { n++; alt = stem + '.' + n + ext; }
+        targetName = alt;
+      }
+      fs.renameSync(full, path.join(dir, targetName));
     }
     updateHistoryRecord(id, { star: wantStar, fileName: targetName, savedPath: target });
     res.json({ ok: true, star: wantStar, fileName: targetName, from: path.basename(full), to: targetName });
@@ -282,19 +312,91 @@ app.get('/api/subtitle/preview', function (req, res) {
 
 // ---------- scheduled scan + auto download ----------
 let autoRunning = false;
+const rtState = { known: null };
+
+function rootList(s) {
+  const cfg = loadConfig();
+  const arr = [];
+  function push(p) { p = String(p || '').trim(); if (p && arr.indexOf(p) === -1 && fs.existsSync(p) && fs.statSync(p).isDirectory() && isUnderAllowed(p)) arr.push(p); }
+  if (s && Array.isArray(s.roots)) s.roots.forEach(push); else if (cfg.schedule && Array.isArray(cfg.schedule.roots)) cfg.schedule.roots.forEach(push);
+  if (s && s.root) push(s.root);
+  getAllowedRoots().forEach(push);
+  return arr;
+}
+function snapshotRoots(roots) {
+  const snap = {};
+  for (const root of roots) {
+    try {
+      const r = scanFolder(path.resolve(root), { maxDepth: 12 });
+      for (const it of r.items) snap[normPath(it.path)] = true;
+    } catch (e) {}
+  }
+  return snap;
+}
+function videoKeyOf(p) { return normPath(p); }
+function selectStrategy(rows, mode) {
+  const input = (rows || []).slice();
+  if (mode === 'upmost') {
+    const ups = input.filter(function (x) { return x.vote === 'up' || x.vote === 1 || x.vote === '1' || (x.voteTitle && /good/i.test(x.voteTitle)); });
+    if (ups.length) input = ups;
+  }
+  function dn(x) { return Number(x.downloads != null ? x.downloads : (x.downloadCount || x.count || 0)) || 0; }
+  return input.sort(function (a, b) { return dn(b) - dn(a); });
+}
+async function autoDownloadForItem(it, mode, query, logPrefix) {
+  const r = await searchAll(query, loadConfig().proxy);
+  if (!r.results.length) return 0;
+  let ranked = selectStrategy(r.results, mode);
+  if (mode === 'all') {
+    let n = 0;
+    for (const row of ranked) {
+      try {
+        const d = await performDownload(row.href, it.dir, it.base, { onExisting: 'keep', query: query, auto: true, sourceName: row.name });
+        appendAutoLog(Object.assign({ status: 'downloaded', dir: it.dir, base: it.base, fileName: d.fileName, sourceHref: row.href, sourceName: row.name, pageUrl: d.record.sourceUrl }, logPrefix || {}));
+        n++;
+      } catch (de) { appendAutoLog({ status: 'skip', dir: it.dir, base: it.base, sourceHref: row.href, error: de.message }); }
+    }
+    return n;
+  }
+  for (const row of ranked) {
+    try {
+      const d = await performDownload(row.href, it.dir, it.base, { onExisting: 'keep', query: query, auto: true, sourceName: row.name });
+      appendAutoLog(Object.assign({ status: 'downloaded', dir: it.dir, base: it.base, fileName: d.fileName, sourceHref: row.href, sourceName: row.name, pageUrl: d.record.sourceUrl }, logPrefix || {}));
+      return 1;
+    } catch (de) { appendAutoLog({ status: 'skip', dir: it.dir, base: it.base, sourceHref: row.href, error: de.message }); }
+  }
+  return 0;
+}
 async function scheduledTask(s) {
   if (autoRunning) return;
   autoRunning = true;
   try {
-    const roots = getAllowedRoots();
-    const root = s.root && fs.existsSync(s.root) && isUnderAllowed(s.root) ? s.root : roots[0];
-    if (!root) { appendAutoLog({ status: 'error', error: '无授权目录' }); autoRunning = false; return; }
-    const result = scanFolder(path.resolve(root), { maxDepth: 12 });
-    saveScan(result);
-    appendAutoLog({ status: 'scan', root: root, total: result.total });
-    if (!s.autoDownload) { autoRunning = false; return; }
+    const mode = arguments[2] === 'realtime' ? 'realtime' : 'scheduled';
+    const roots = mode === 'realtime' ? rootList(s) : [rootList(s)[0]].filter(Boolean);
+    if (!roots.length) { appendAutoLog({ status: 'error', error: '无授权目录' }); return; }
+    let result = null;
+    if (mode === 'realtime') {
+      const snap = snapshotRoots(roots);
+      if (!rtState.known) { rtState.known = snap; appendAutoLog({ status: 'scan', root: roots.join(' | '), total: Object.keys(snap).length, note: '实时模式初始化，已记录现有影片' }); return; }
+      const added = Object.keys(snap).filter(function (k) { return !rtState.known[k]; });
+      rtState.known = snap;
+      if (!added.length) return;
+      appendAutoLog({ status: 'scan', root: roots.join(' | '), total: added.length, note: '检测到新增影片' });
+      result = { items: [] };
+      for (const root of roots) {
+        const r = scanFolder(path.resolve(root), { maxDepth: 12 });
+        for (const it of r.items) if (added.indexOf(videoKeyOf(it.path)) !== -1) result.items.push(it);
+      }
+      appendAutoLog({ status: 'detected', count: result.items.length });
+    } else {
+      const root = roots[0];
+      result = scanFolder(path.resolve(root), { maxDepth: 12 });
+      saveScan(result);
+      appendAutoLog({ status: 'scan', root: root, total: result.total });
+    }
+    if (!s.autoDownload) return;
     const max = Math.max(1, Number(s.maxDownload || 5));
-    const cfg = loadConfig();
+    const dlMode = s.downloadMode || 'most';
     let count = 0;
     const missing = result.items.filter(function (i) { return !i.hasChinese; });
     for (const it of missing) {
@@ -302,21 +404,10 @@ async function scheduledTask(s) {
       try {
         const q = (it.base.match(/([A-Za-z]{2,10})[-_ ]?(\d{2,6})/) || []);
         const query = q ? (q[1] + '-' + q[2]) : it.base;
-        const r = await searchAll(query, cfg.proxy);
-        if (!r.results.length) continue;
-        // 优先选带中文字幕标记的结果：按下载量降序，取第一条能下到中文的
-        const ranked = r.results.slice().sort(function (a, b) { return (b.downloads || 0) - (a.downloads || 0); });
-        for (const row of ranked) {
-          try {
-            const d = await performDownload(row.href, it.dir, it.base, { onExisting: 'keep', query: query, auto: true, sourceName: row.name });
-            appendAutoLog({ status: 'downloaded', dir: it.dir, base: it.base, fileName: d.fileName, sourceHref: row.href, sourceName: row.name, pageUrl: d.record.sourceUrl });
-            count++;
-            break;
-          } catch (de) { appendAutoLog({ status: 'skip', dir: it.dir, base: it.base, sourceHref: row.href, error: de.message }); }
-        }
+        count += await autoDownloadForItem(it, dlMode, query, { mode: mode });
       } catch (e) { appendAutoLog({ status: 'error', dir: it.dir, base: it.base, error: e.message }); }
     }
-    appendAutoLog({ status: 'finish', downloaded: count, max: max });
+    appendAutoLog({ status: 'finish', downloaded: count, max: max, mode: mode });
   } finally { autoRunning = false; }
 }
 startScheduler(scheduledTask);

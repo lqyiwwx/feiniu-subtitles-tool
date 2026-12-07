@@ -22,9 +22,16 @@
       <div class="card-title">扫描目录</div>
       <div class="row wrap" id="roots"></div>
       <div class="row wrap scan-controls">
-        <button id="btn-scan" class="primary">开始扫描</button>
-        <button id="btn-rescan" class="ghost">重新扫描</button>
+        <button id="btn-scan" class="primary">▶ 开始扫描</button>
+        <button id="btn-stop" class="ghost hidden">⏹ 停止</button>
         <label class="check"><input type="checkbox" id="only-missing"> 只看缺中文字幕</label>
+        <label class="check"><input type="checkbox" id="scan-autodl"> 扫描后自动下载</label>
+        <select id="scan-dl-mode" title="自动下载策略">
+          <option value="none">不自动下载</option>
+          <option value="all">下载全部字幕</option>
+          <option value="most">下载量最多的字幕</option>
+          <option value="upmost">👍 且下载量最多</option>
+        </select>
       </div>
       <div class="progress-wrap"><div id="scan-progress" class="progress"></div></div>
       <div id="scan-summary" class="muted"></div>
@@ -53,6 +60,12 @@
         <label id="sch-monthday-wrap" class="hidden">每月几号 <input id="sch-monthday" type="number" min="1" max="31" value="1"></label>
         <label>时间 <input id="sch-time" type="time" value="03:00"></label>
         <label>扫描目录 <select id="sch-root"></select></label>
+        <label class="check"><input type="checkbox" id="sch-realtime"> 实时检测新增影片并自动下载</label>
+        <label>自动下载策略 <select id="sch-dl-mode">
+          <option value="all">下载全部字幕</option>
+          <option value="most">下载量最多的字幕</option>
+          <option value="upmost">👍 且下载量最多</option>
+        </select></label>
         <label class="check"><input type="checkbox" id="sch-autodl"> 扫描完成自动下载字幕</label>
         <label>最多下载 <input id="sch-max" type="number" min="1" max="50" value="5"></label>
       </div>

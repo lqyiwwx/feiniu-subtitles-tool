@@ -3,13 +3,16 @@ import { loadConfig } from './config.js';
 let timer = null;
 let lastFire = '';
 let handler = null;
+let lastSig = '';
 
-function fireKey(now, s) {
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate(), s.time || '00:00', s.mode || 'daily', s.weekday || 0, s.monthday || 1].join('-');
+function signature(s) {
+  return [s.mode || 'daily', s.time || '', s.weekday || 0, s.monthday || 1, s.enabled ? '1' : '0'].join('|');
 }
-
+function fireKey(now, s) {
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate(), s.time || '00:00', signature(s)].join('-');
+}
 function shouldFire(now, s) {
-  if (!s || !s.enabled || !s.time) return false;
+  if (!s || !s.enabled || !s.time || s.mode === 'realtime') return false;
   const parts = String(s.time).split(':');
   if (parts.length < 2) return false;
   const hh = Number(parts[0]);
@@ -25,16 +28,20 @@ function shouldFire(now, s) {
 export function startScheduler(fn) {
   handler = fn;
   if (timer) clearInterval(timer);
-  // 每 20 秒检查一次，命中分钟窗口内只触发一次（lastFire 去重）
+  // 每 20 秒检查：定时任务按分钟窗口触发；实时模式用目录快照检测新增影片。
   timer = setInterval(async function () {
     try {
       const cfg = loadConfig();
       const s = cfg.schedule || {};
+      const sig = signature(s);
+      if (sig !== lastSig) { lastSig = sig; lastFire = ''; }
       const now = new Date();
       if (shouldFire(now, s)) {
         lastFire = fireKey(now, s);
         console.log('[scheduler] firing', s.mode, s.time);
         if (handler) await handler(s, cfg);
+      } else if (s.enabled && s.mode === 'realtime' && handler) {
+        await handler(s, cfg, 'realtime');
       }
     } catch (e) { console.log('[scheduler] error', e.message); }
   }, 20000);
@@ -42,4 +49,4 @@ export function startScheduler(fn) {
   console.log('[scheduler] started');
 }
 export function stopScheduler() { if (timer) clearInterval(timer); timer = null; }
-export function resetLastFire() { lastFire = ''; }
+export function resetLastFire() { lastFire = ''; lastSig = ''; }
