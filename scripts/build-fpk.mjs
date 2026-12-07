@@ -49,6 +49,19 @@ if (!fnpack) {
   console.error('fnpack not found. Set FNPACK, put fnpack in PATH, or run: node scripts/fetch-fnpack.mjs');
   process.exit(1);
 }
-console.log('==> fnpack build --nosign using', fnpack);
-execSync(`"${fnpack}" build --nosign -d "${pkgDir}"`, { cwd: pkgDir, stdio: 'inherit' });
+function supportsNoSign() {
+  try {
+    const help = execSync(`"${fnpack}" build --help`, { cwd: pkgDir, encoding: 'utf8', stdio: 'pipe' });
+    return /--nosign/.test(help);
+  } catch (e) { return false; }
+}
+const noSign = supportsNoSign();
+console.log('==> fnpack build using', fnpack, noSign ? '(with --nosign)' : '(no --nosign flag available)');
+try {
+  execSync(`"${fnpack}" build ${noSign ? '--nosign ' : ''}-d "${pkgDir}"`, { cwd: pkgDir, stdio: 'inherit' });
+} catch (e) {
+  if (noSign) throw e;
+  console.warn('==> build without --nosign failed, retrying with --nosign ...');
+  execSync(`"${fnpack}" build --nosign -d "${pkgDir}"`, { cwd: pkgDir, stdio: 'inherit' });
+}
 console.log('==> done. fpk should be in', pkgDir);
