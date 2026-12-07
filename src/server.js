@@ -13,6 +13,9 @@ import { performDownload } from './download-helper.js';
 import { saveScan, loadScan, appendAutoLog, listAutoLog } from './scanstore.js';
 import { startScheduler, resetLastFire } from './scheduler.js';
 import { nextAvailableSubName } from './naming.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let APP_VERSION = '1.0.0';
@@ -94,6 +97,18 @@ async function runJob() {
 
 app.get('/api/health', function (req, res) {
   res.json({ ok: true, app: 'subtitlecat', version: APP_VERSION, platform: process.platform, node: process.version, uptime: Math.round(process.uptime()) });
+});
+app.get('/api/takeover/status', async function (req, res) {
+  const cfg = loadConfig();
+  const flags = cfg.takeover || { enabled: true, search: true, download: true };
+  const bridgeScript = path.join(__dirname, 'trim-bridge.js');
+  let bridge = null, error = '';
+  try {
+    const { stdout } = await execFileAsync(process.execPath, [bridgeScript, '--status'], { timeout: 8000 });
+    bridge = JSON.parse(stdout);
+  } catch (e) { error = (e.stderr || e.message || '').toString().slice(0, 400); }
+  res.json({ ok: true, flags: flags, bridge: bridge, error: error,
+    hint: !bridge ? '接管进程未运行或状态读取失败' : (!bridge.takeoverActive ? (bridge.lastError || '尚未接管，等待飞牛影视后端 socket') : '') });
 });
 app.get('/api/config', function (req, res) { res.json(loadConfig()); });
 app.post('/api/config', function (req, res) {

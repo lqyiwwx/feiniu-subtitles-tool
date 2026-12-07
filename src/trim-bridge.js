@@ -8,8 +8,9 @@ import { loadConfig } from './config.js';
 import { baseOf, extOf, isSubtitle, detectSubtitleLang } from './naming.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LISTEN = process.env.TRIM_MEDIA_SOCKET || '/var/run/trim_media.sock';
-const UPSTREAM = process.env.TRIM_MEDIA_SOCKET_UPSTREAM || '/var/run/trim_media_upstream.sock';
+const SOCKET_CANDIDATES = ['/var/run/trim_media.sock', '/var/run/mediasrv.socket', '/run/trim_media.sock'];
+const LISTEN = process.env.TRIM_MEDIA_SOCKET || SOCKET_CANDIDATES.find(function (p) { try { return fs.existsSync(p); } catch (e) { return false; } }) || '/var/run/trim_media.sock';
+const UPSTREAM = process.env.TRIM_MEDIA_SOCKET_UPSTREAM || (LISTEN.replace(/\/[^/]*$/, '') + '/trim_media_upstream.sock');
 const STATE_DIR = process.env.SC_DATA_DIR || process.env.TRIM_PKGVAR || path.join(process.cwd(), 'data');
 const LOG_FILE = path.join(STATE_DIR, 'trim-bridge.log');
 const INDEX_FILE = path.join(STATE_DIR, 'subtitle-index.json');
@@ -27,11 +28,13 @@ const TEXT_SUB_RE = /\.(srt|ass|ssa|vtt|smi|sbv|ttml)$/i;
 
 let server = null;
 let listenerIno = 0;
-let socketMeta = { mode: 0o660, uid: 0, gid: 0 };
+let socketMeta = { mode: 0o666, uid: 0, gid: 0 };
 let subtitleIndex = new Map();
 let lastMedia = null;
 let lastTakeoverError = '';
 let takeoverRetryAt = 0;
+let lastInjectionError = '';
+let takeoverActive = false;
 
 function ensureDir(p) { try { fs.mkdirSync(p, { recursive: true }); } catch (e) {} }
 function log() {
@@ -311,7 +314,10 @@ function handleBridge(req, res, u) {
     return sendJson(res, 200, {
       ok: true, version: APP_VERSION, listen: LISTEN, upstream: UPSTREAM,
       listening: !!(server && server.listening), lastMedia: lastMedia, subtitles: subtitleIndex.size,
-      takeoverEnabled: takeoverEnabled(), takeover: takeoverFlags()
+      takeoverEnabled: takeoverEnabled(), takeover: takeoverFlags(),
+      takeoverActive: takeoverActive, listenIno: listenerIno,
+      lastError: lastTakeoverError, injectionError: lastInjectionError,
+      mediaStatic: findMediaStatic()
     });
   }
   if (pathOnly === '/app' || pathOnly.indexOf('/app/') === 0) return proxyApp(req, res, p);
@@ -352,48 +358,58 @@ function readSocketMeta() {
     socketMeta = { mode: st.mode & 0o777, uid: st.uid, gid: st.gid };
   } catch (e) {}
 }
+const STAGED = LISTEN + '.subtitlecat.staged';
 function ensureListener() {
-  if (!takeoverEnabled()) { stopListener(); return; }
-  if (currentSocketIsOurs()) return;
+  if (!takeoverEnabled()) { stopListener(); takeoverActive = false; return; }
+  if (currentSocketIsOurs()) { takeoverActive = true; return; }
   if (takeoverRetryAt && Date.now() < takeoverRetryAt) return;
   takeoverRetryAt = 0;
-  if (fs.existsSync(LISTEN)) {
-    try {
-      readSocketMeta();
-      if (fs.existsSync(UPSTREAM)) fs.unlinkSync(UPSTREAM);
-      fs.renameSync(LISTEN, UPSTREAM);
-      log('takeover: renamed existing socket to ' + UPSTREAM);
-      lastTakeoverError = '';
-    } catch (e) {
-      const key = (e.code || '') + ':' + e.message;
-      if (key !== lastTakeoverError) { log('takeover rename failed (retrying every 30s)', e.message); lastTakeoverError = key; }
-      takeoverRetryAt = Date.now() + 30000;
-    }
-  }
-  if (server) { try { server.close(); } catch (e) {} server = null; listenerIno = 0; }
-  if (!fs.existsSync(UPSTREAM)) {
-    const w = 'waiting:' + UPSTREAM;
-    if (lastTakeoverError !== w) { log('waiting for trim-media socket at ' + UPSTREAM); lastTakeoverError = w; }
+  // 官方 socket 不存在时不猜测，等待影视后端就绪
+  if (!fs.existsSync(LISTEN) && !fs.existsSync(UPSTREAM)) {
+    const w = 'waiting:' + LISTEN;
+    if (lastTakeoverError !== w) { log('waiting for official socket at ' + LISTEN); lastTakeoverError = w; }
+    takeoverActive = false;
     return;
   }
+  if (server) { try { server.close(); } catch (e) {} server = null; listenerIno = 0; }
+  // 步骤1：先在暂存 socket 上监听，确认可用
   const s = http.createServer(handleRequest);
   s.on('upgrade', handleUpgrade);
   s.on('clientError', function (err, sock) { try { sock.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch (e) {} });
   s.on('error', function (e) {
     log('listen error', e.message);
+    lastTakeoverError = 'listen:' + e.message;
+    takeoverActive = false;
     if (server === s) { server = null; listenerIno = 0; }
   });
-  s.listen(LISTEN, function () {
-    server = s;
+  try { if (fs.existsSync(STAGED)) fs.unlinkSync(STAGED); } catch (e) {}
+  s.listen(STAGED, function () {
+    // 步骤2：暂存就绪后，原子换名：官方 -> upstream，暂存 -> 官方
     try {
+      if (fs.existsSync(LISTEN)) {
+        readSocketMeta();
+        if (fs.existsSync(UPSTREAM)) fs.unlinkSync(UPSTREAM);
+        fs.renameSync(LISTEN, UPSTREAM);
+      }
+      fs.renameSync(STAGED, LISTEN);
+      fs.chmodSync(LISTEN, 0o666);
+      server = s;
       listenerIno = fs.statSync(LISTEN).ino;
-      fs.chmodSync(LISTEN, socketMeta.mode || 0o660);
-      try { fs.chownSync(LISTEN, socketMeta.uid || 0, socketMeta.gid || 0); } catch (e) {}
-    } catch (e) {}
-    log('listening on ' + LISTEN + ' -> ' + UPSTREAM + ' ino=' + listenerIno);
+      takeoverActive = true;
+      lastTakeoverError = '';
+      log('takeover OK: ' + LISTEN + ' -> ' + UPSTREAM + ' mode=666 ino=' + listenerIno);
+    } catch (e) {
+      const key = (e.code || '') + ':' + e.message;
+      if (key !== lastTakeoverError) { log('takeover swap failed', e.message); lastTakeoverError = key; }
+      takeoverActive = false;
+      takeoverRetryAt = Date.now() + 30000;
+      try { s.close(); } catch (x) {}
+      try { if (fs.existsSync(STAGED)) fs.unlinkSync(STAGED); } catch (x) {}
+    }
   });
 }
 function stopListener() {
+  try { if (fs.existsSync(STAGED)) fs.unlinkSync(STAGED); } catch (e) {}
   const ino = listenerIno;
   listenerIno = 0;
   if (server) { try { server.close(); } catch (e) {} server = null; }
@@ -416,9 +432,12 @@ function findMediaStatic() {
   const candidates = [];
   if (process.env.TRIM_MEDIA_STATIC) candidates.push(process.env.TRIM_MEDIA_STATIC);
   candidates.push('/usr/local/apps/@appcenter/trim.media/static');
+  candidates.push('/usr/local/apps/trim.media/static');
   for (let i = 1; i <= 9; i++) {
     candidates.push('/vol' + i + '/@appcenter/trim.media/static');
     candidates.push('/vol' + i + '/@appstore/trim.media/static');
+    candidates.push('/vol' + i + '/@apps/trim.media/static');
+    candidates.push('/vol' + i + '/trim.media/static');
   }
   for (const c of candidates) {
     try { if (fs.existsSync(path.join(c, 'index.html'))) return c; } catch (e) {}
@@ -437,9 +456,9 @@ function scriptSource() {
 function ensureFrontendInjection() {
   if (!takeoverEnabled()) { removeFrontendInjection(); return false; }
   const staticDir = findMediaStatic();
-  if (!staticDir) return false;
+  if (!staticDir) { lastInjectionError = '影视静态目录未找到'; return false; }
   const src = scriptSource();
-  if (!src) { log('trim-inject.js source not found'); return false; }
+  if (!src) { lastInjectionError = 'trim-inject.js 源文件未找到'; log('trim-inject.js source not found'); return false; }
   const htmlPath = path.join(staticDir, 'index.html');
   const jsTarget = path.join(staticDir, 'trim-inject.js');
   try {
@@ -460,7 +479,9 @@ function ensureFrontendInjection() {
       log('frontend script restored');
     }
     return true;
-  } catch (e) { log('frontend injection failed', e.message); return false; }
+  } catch (e) { lastInjectionError = e.message; log('frontend injection failed', e.message); return false; }
+  lastInjectionError = '';
+  return true;
 }
 function removeFrontendInjection() {
   const staticDir = findMediaStatic();
@@ -485,7 +506,8 @@ function printStatus() {
     upstreamExists: fs.existsSync(UPSTREAM), listenExists: fs.existsSync(LISTEN),
     running: !!(server && server.listening), lastMedia: lastMedia,
     mediaStatic: staticDir, injected: injected, subtitles: subtitleIndex.size,
-    takeoverEnabled: takeoverEnabled()
+    takeoverEnabled: takeoverEnabled(), takeoverActive: takeoverActive,
+    listenIno: listenerIno, lastError: lastTakeoverError, injectionError: lastInjectionError
   }, null, 2));
 }
 
