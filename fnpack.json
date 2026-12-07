@@ -109,8 +109,8 @@
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.1/subtitlecat.fpk",
-              "sha256": "PLACEHOLDER_SHA_121",
-              "size": 0
+              "sha256": "58ad7ec93607969a1fb06a86ba8d94fcbb22038b41f7306164e77e239fa9cc5e",
+              "size": 3459321
             }
           },
           "changelog": "兼容旧配置：历史保存的下载上限 5 自动按新默认 10 处理，避免升级后仍只下载 5 个；表头排序、筛选与搜索升序保持不变。",
