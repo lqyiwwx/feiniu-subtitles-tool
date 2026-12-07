@@ -105,6 +105,17 @@
           "changelog": "修复飞牛影视字幕接管：安装包改用 root 权限运行，trim-bridge 可正常接管 /var/run/trim_media.sock；权限不足时改为每 30 秒重试一次，不再刷屏。",
           "updated_at": "2026-12-07T14:05:00+08:00"
         },
+        "1.2.8": {
+          "changelog": "修复页面初始化回归：恢复被误删的 loadConfig 函数，版本号检测与所有加载器恢复正常。",
+          "updated_at": "2026-12-07T22:00:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.8/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_128",
+              "size": 0
+            }
+          }
+        },
         "1.2.7": {
           "changelog": "接管搜索改为先提取番号：VAGU-236-破解-C 自动按 VAGU-236 / VAGU236 搜索，主面板与后端同步支持全名提取番号。",
           "updated_at": "2026-12-07T21:55:00+08:00",
