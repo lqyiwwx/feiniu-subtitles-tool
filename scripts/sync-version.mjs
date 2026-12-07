@@ -12,7 +12,7 @@ if (!/^\d+\.\d+\.\d+/.test(ver)) {
   process.exit(1);
 }
 const repo = 'https://github.com/lqyiwwx/feiniu-subtitles-tool';
-const url = repo + '/releases/download/v' + ver + '/subtitlecat.fpk';
+const url = 'https://gh-proxy.com/' + repo + '/releases/download/v' + ver + '/subtitlecat.fpk';
 
 const pjPath = path.join(root, 'package.json');
 const pj = JSON.parse(fs.readFileSync(pjPath, 'utf8'));
