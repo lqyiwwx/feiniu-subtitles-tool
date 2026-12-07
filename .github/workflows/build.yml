@@ -53,6 +53,9 @@ jobs:
       - name: 构建 FPK
         run: npm run build
 
+      - name: 前端初始化回归守卫
+        run: node scripts/selftest-app-init.mjs
+
       - name: 校验产物
         run: |
           set -euo pipefail
