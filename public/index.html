@@ -2,55 +2,62 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>让尘字幕助手 · SubtitleCat</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">
-    <span class="logo">字</span>
-    <div><div class="t1">让尘字幕助手</div><div class="t2">SubtitleCat · 中文自动下载</div></div>
-  </div>
+  <div class="brand"><span class="logo">字</span><div><div class="t1">让尘字幕助手</div><div class="t2">SubtitleCat · 中文自动下载</div></div></div>
   <div class="topright"><span id="version-chip" class="chip version">版本：检测中…</span><span id="proxy-chip" class="chip">代理：未设置</span></div>
 </header>
-
 <nav class="tabs">
   <button data-tab="scan" class="active">扫描影片</button>
-  <button data-tab="proxy">代理设置</button>
+  <button data-tab="settings">设置</button>
   <button data-tab="history">下载记录</button>
 </nav>
-
 <main>
   <section id="view-scan" class="view">
     <div class="card">
-      <div class="card-title">选择目录（飞牛授权目录 / 本地盘）</div>
+      <div class="card-title">扫描目录</div>
       <div class="row wrap" id="roots"></div>
-      <div class="pathbar">
-        <button id="btn-up" class="ghost">↑ 上级</button>
-        <input id="path-input" type="text" placeholder="绝对路径（需在授权范围内）">
-        <button id="btn-go" class="ghost">进入</button>
-        <button id="btn-refresh" class="ghost">刷新</button>
-      </div>
-      <div class="crumb" id="crumb"></div>
-    </div>
-
-    <div class="grid2">
-      <div class="card"><div class="card-title">子文件夹</div><div id="dirs" class="list"></div></div>
-      <div class="card"><div class="card-title">当前目录影片</div><div id="videos" class="list"></div></div>
-    </div>
-
-    <div class="card">
-      <div class="row wrap">
-        <button id="btn-scan" class="primary">开始收集此目录（递归）</button>
+      <div class="row wrap scan-controls">
+        <button id="btn-scan" class="primary">开始扫描</button>
+        <button id="btn-rescan" class="ghost">重新扫描</button>
         <label class="check"><input type="checkbox" id="only-missing"> 只看缺中文字幕</label>
-        <span id="scan-summary" class="muted"></span>
       </div>
+      <div class="progress-wrap"><div id="scan-progress" class="progress"></div></div>
+      <div id="scan-summary" class="muted"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">影片列表</div>
       <div id="scan-table"></div>
     </div>
   </section>
 
-  <section id="view-proxy" class="view hidden">
+  <section id="view-settings" class="view hidden">
+    <div class="card">
+      <div class="card-title">定时扫描与自动下载</div>
+      <div class="form">
+        <label class="check"><input type="checkbox" id="sch-enabled"> 启用定时扫描</label>
+        <label>周期
+          <select id="sch-mode">
+            <option value="daily">每天</option>
+            <option value="weekly">每周</option>
+            <option value="monthly">每月</option>
+          </select>
+        </label>
+        <label id="sch-weekday-wrap" class="hidden">星期
+          <select id="sch-weekday"><option value="0">周日</option><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option></select>
+        </label>
+        <label id="sch-monthday-wrap" class="hidden">每月几号 <input id="sch-monthday" type="number" min="1" max="31" value="1"></label>
+        <label>时间 <input id="sch-time" type="time" value="03:00"></label>
+        <label>扫描目录 <select id="sch-root"></select></label>
+        <label class="check"><input type="checkbox" id="sch-autodl"> 扫描完成自动下载字幕</label>
+        <label>最多下载 <input id="sch-max" type="number" min="1" max="50" value="5"></label>
+      </div>
+      <div class="row wrap" style="margin-top:14px"><button id="btn-save-schedule" class="primary">保存定时设置</button><span id="sch-result" class="muted"></span></div>
+    </div>
     <div class="card">
       <div class="card-title">代理设置</div>
       <div class="form">
@@ -65,25 +72,19 @@
         </label>
         <label>地址 <input id="px-host" placeholder="127.0.0.1"></label>
         <label>端口 <input id="px-port" type="number" placeholder="7890"></label>
-        <label>用户名（可选）<input id="px-user" placeholder=""></label>
-        <label>密码（可选）<input id="px-pass" type="password" placeholder=""></label>
+        <label>用户名（可选）<input id="px-user"></label>
+        <label>密码（可选）<input id="px-pass" type="password"></label>
       </div>
-      <div class="row wrap" style="margin-top:14px">
-        <button id="btn-save-proxy" class="primary">保存</button>
-        <button id="btn-test-proxy" class="ghost">测试代理</button>
-        <span id="proxy-result" class="muted"></span>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-title">说明</div>
-      <p class="muted">支持 HTTP / HTTPS / SOCKS4 / SOCKS5 代理。填写地址与端口，如需认证再填用户名密码。测试按钮会通过该代理访问 api.ipify.org 获取出口 IP，并检测 SubtitleCat 是否可达。</p>
+      <div class="row wrap" style="margin-top:14px"><button id="btn-save-proxy" class="primary">保存代理</button><button id="btn-test-proxy" class="ghost">测试代理</button><span id="proxy-result" class="muted"></span></div>
     </div>
   </section>
 
   <section id="view-history" class="view hidden">
     <div class="card">
-      <div class="row"><button id="btn-refresh-history" class="ghost">刷新</button></div>
+      <div class="row"><button id="btn-refresh-history" class="ghost">刷新</button><span class="muted">手动下载与定时下载记录</span></div>
       <div id="history-table"></div>
+      <div class="card-title" style="margin-top:18px">定时下载日志</div>
+      <div id="autolog-table"></div>
     </div>
   </section>
 </main>

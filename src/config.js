@@ -8,7 +8,8 @@ const DEFAULTS = {
   proxy: { type: 'none', host: '', port: '', username: '', password: '' },
   naming: { chineseTag: 'zh', overwriteExisting: false },
   request: { timeoutMs: 20000, retry: 2, minGapMs: 700 },
-  devRoots: []
+  devRoots: [],
+  schedule: { enabled: false, mode: 'daily', time: '03:00', weekday: 1, monthday: 1, root: '', autoDownload: false, maxDownload: 5 }
 };
 
 function deepMerge(base, over) {
