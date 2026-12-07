@@ -2,7 +2,7 @@
   "schema_version": "2",
   "source_info": {
     "name": "让尘字幕助手源",
-    "author": "YG",
+    "author": "刘让尘",
     "homepage": "https://github.com/lqyiwwx/feiniu-subtitles-tool",
     "description": "飞牛 fnOS 第三方应用源：让尘字幕助手（SubtitleCat 中文字幕搜索与自动下载）"
   },
@@ -18,7 +18,7 @@
         "影音娱乐"
       ],
       "icon_url": "https://cdn.jsdelivr.net/gh/lqyiwwx/feiniu-subtitles-tool@main/subtitlecat/app/ui/images/icon_256.png",
-      "maintainer": "YG",
+      "maintainer": "刘让尘",
       "maintainer_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool",
       "bug_report_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool/issues",
       "run_as": "package",
