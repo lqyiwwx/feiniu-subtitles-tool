@@ -1,7 +1,7 @@
 appname               = subtitlecat
-version               = 1.0.3
+version               = 1.0.4
 display_name          = 让尘字幕助手
-desc                  = 为飞牛 fnOS 打造的中文字幕管家：一键搜索番号、自动下载简体中文外挂字幕并按规范命名写回影片目录，支持缺字幕扫描、旧字幕重命名与代理。
+desc                  = 飞牛 fnOS 中文字幕管家：搜索番号、自动下载简体中文外挂字幕、缺字幕扫描、代理，并可在影视原位置接管字幕搜索与下载。
 platform              = x86
 source                = thirdparty
 maintainer            = YG
@@ -12,3 +12,6 @@ os_min_version        = 1.1.8
 desktop_uidir         = ui
 desktop_applaunchname = subtitlecat.Application
 disable_authorization_path = false
+micro_app              = true
+install_dep_apps       = trim.media
+checkport              = false

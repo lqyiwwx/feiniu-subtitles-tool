@@ -1,0 +1,35 @@
+(function(){
+var V='1.0.4',B='/v/__subtitlecat',L=B+'/last',A=B+'/app/',hash='',modal=null,busy=false,media=null,results=[];
+function log(x){try{console.log('[让尘字幕助手]',x)}catch(e){}}
+function el(t,c,s){var d=document.createElement(t);if(c)d.className=c;if(s!=null)d.textContent=s;return d}
+function css(){if(document.getElementById('rc-css'))return;var s=document.createElement('style');s.id='rc-css';
+s.textContent='.rc-mask{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;}'+
+'.rc-modal{width:min(760px,94vw);max-height:86vh;overflow:auto;background:#1f2024;color:#eee;border-radius:12px;box-shadow:0 20px 70px rgba(0,0,0,.5);font:14px/1.6 sans-serif;}'+
+'.rc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #333;}'+
+'.rc-close{cursor:pointer;border:0;background:#333;color:#fff;border-radius:6px;padding:4px 10px;}'+
+'.rc-body{padding:14px 18px;}.rc-meta{color:#aaa;margin-bottom:10px;word-break:break-all;}'+
+'.rc-row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;}'+
+'.rc-input{flex:1;min-width:220px;background:#2a2b30;border:1px solid #444;color:#fff;border-radius:6px;padding:8px 10px;font-size:14px;}'+
+'.rc-btn{border:0;border-radius:6px;padding:8px 14px;cursor:pointer;background:#31c27c;color:#fff;font-weight:600;}'+
+'.rc-btn.ghost{background:#3a3b42;}.rc-list{display:flex;flex-direction:column;gap:6px;margin-top:8px;}'+
+'.rc-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid #3a3b42;border-radius:8px;background:#26272b;}'+
+'.rc-item .g{flex:1;min-width:0;}.rc-item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'+
+'.rc-item .s{font-size:12px;color:#999;}.rc-tag{font-size:11px;padding:2px 6px;border-radius:4px;background:#2f6f4f;color:#dff;}'+
+'.rc-foot{padding:10px 18px;border-top:1px solid #333;color:#aaa;font-size:12px;}'+
+'.rc-toast{position:fixed;right:20px;bottom:20px;background:#31c27c;color:#fff;padding:10px 16px;border-radius:8px;z-index:100000;box-shadow:0 6px 24px rgba(0,0,0,.4);}';
+document.head.appendChild(s)}
+function toast(msg,bad){var old=document.querySelector('.rc-toast');if(old)old.remove();var t=el('div','rc-toast',msg);if(bad)t.style.background='#d9534f';document.body.appendChild(t);setTimeout(function(){try{t.remove()}catch(e){}},3500)}
+function json(url,opts){opts=opts||{};var init={method:opts.method||'GET',headers:{accept:'application/json'}};if(opts.body){init.headers['content-type']='application/json';init.body=JSON.stringify(opts.body)}return fetch(url,init).then(function(r){return r.text().then(function(text){var j=null;try{j=JSON.parse(text)}catch(e){j={raw:text}}if(!r.ok)throw new Error((j&&(j.error||j.message))||('HTTP '+r.status));return j})})}
+function appApi(p,o){return json(A+p.replace(/^\//,''),o)}
+function q(s,r){return(r||document).querySelector(s)}
+function qa(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+function pollMedia(){json(L).then(function(r){var m=r&&r.media;if(!m||!m.path)return;var h=m.path+'|'+m.at;if(h===hash)return;hash=h;media={mediaGuid:m.mediaGuid||'',file:m.path,dir:m.dir||m.path.replace(/[\\/][^\\/]+$/,''),base:m.base||'',title:m.title||m.name||''};log('media='+media.file)}).catch(function(){})}
+function findBtn(){var ns=qa('button,[role=button],a,span');for(var i=0;i<ns.length;i++){var n=ns[i],t=(n.textContent||'').trim();if(t&&t.length<=12&&/字幕|subtitle/i.test(t))return n}return null}
+function render(){var list=q('.rc-list',modal);if(!list)return;list.innerHTML='';if(!results.length){list.appendChild(el('div','rc-meta','无结果，可换番号或手动输入关键词。'));return}results.forEach(function(r){var item=el('div','rc-item'),g=el('div','g');g.appendChild(el('div','t',r.name||r.title||r.href));g.appendChild(el('div','s',[r.lang||'',r.source||'',r.ext||''].filter(Boolean).join(' · ')));item.appendChild(g);item.appendChild(el('span','rc-tag',(r.lang==='zh'||r.lang==='zh-CN')?'中文':(r.lang||'字幕')));var b=el('button','rc-btn','下载');b.addEventListener('click',function(){download(r)});item.appendChild(b);list.appendChild(item)})}
+function open(){css();if(modal){modal.remove();modal=null}var mask=el('div','rc-mask'),box=el('div','rc-modal'),head=el('div','rc-head');head.appendChild(el('b','','让尘字幕助手 · 原位置字幕搜索/下载'));var c=el('button','rc-close','关闭');c.addEventListener('click',close);head.appendChild(c);box.appendChild(head);var body=el('div','rc-body');body.appendChild(el('div','rc-meta','当前影片：'+((media&&(media.title||media.file))||'未识别，请先播放影片')));var row=el('div','rc-row'),inp=el('input','rc-input');inp.placeholder='搜索关键词 / 番号，例如 JUQ-519';inp.value=(media&&media.base)||'';row.appendChild(inp);var sb=el('button','rc-btn','搜索字幕');row.appendChild(sb);var ab=el('button','rc-btn ghost','打开完整面板');row.appendChild(ab);body.appendChild(row);var list=el('div','rc-list');body.appendChild(list);box.appendChild(body);box.appendChild(el('div','rc-foot','下载写入影片同目录 <video>.zh.srt；旧字幕保留并重命名。'));mask.appendChild(box);document.body.appendChild(mask);modal=mask;results=[];render();sb.addEventListener('click',function(){search(inp.value.trim())});inp.addEventListener('keydown',function(e){if(e.key==='Enter')search(inp.value.trim())});ab.addEventListener('click',function(){window.open(A,'_blank')});mask.addEventListener('click',function(e){if(e.target===mask)close()});search(inp.value.trim())}
+function close(){if(modal){modal.remove();modal=null}}
+function search(v){if(!v){toast('请输入关键词',true);return}if(busy)return;busy=true;var list=q('.rc-list',modal);if(list)list.textContent='搜索中…';appApi('api/search',{method:'POST',body:{query:v,dir:(media&&media.dir)||'',base:(media&&media.base)||''}}).then(function(r){results=(r.results||r.items||[]).map(function(x){return{name:x.name||x.title||x.desc||'',href:x.href||x.url||x.link||'',lang:x.lang||x.language||'',source:x.source||x.site||'',ext:x.ext||''}}).filter(function(x){return x.href});render();toast('找到 '+results.length+' 个结果')}).catch(function(e){toast('搜索失败：'+e.message,true);if(list)list.textContent=''}).then(function(){busy=false})}
+function download(r){if(busy)return;busy=true;toast('下载中…');appApi('api/download',{method:'POST',body:{dir:(media&&media.dir)||'',base:(media&&media.base)||'',href:r.href,tag:'',onExisting:'rename-old'}}).then(function(x){toast('已下载：'+(x.savedPath||x.file||'成功'));close()}).catch(function(e){toast('下载失败：'+e.message,true)}).then(function(){busy=false})}
+function boot(){css();setInterval(function(){var b=findBtn();if(b&&!b.__rcHooked){b.__rcHooked=true;b.addEventListener('click',function(e){e.preventDefault();e.stopImmediatePropagation();open()},true);log('hooked')}},900);setInterval(pollMedia,2500);pollMedia();var h=el('div','rc-meta','让尘字幕助手 '+V+' 已就绪');h.style.cssText='position:fixed;left:10px;bottom:10px;z-index:99998;background:rgba(0,0,0,.65);color:#7f8;padding:4px 8px;border-radius:6px;font-size:12px;';document.body.appendChild(h)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();

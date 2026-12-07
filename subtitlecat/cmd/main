@@ -2,6 +2,7 @@
 
 LOG_FILE="${TRIM_PKGVAR}/info.log"
 PID_FILE="${TRIM_PKGVAR}/app.pid"
+BRIDGE_PID_FILE="${TRIM_PKGVAR}/trim-bridge.pid"
 APP_DIR="${TRIM_APPDEST}/server"
 
 export SC_DATA_DIR="${SC_DATA_DIR:-${TRIM_PKGVAR}}"
@@ -65,17 +66,38 @@ start_process() {
     nohup "$NODE_BIN" src/server.js >> "${LOG_FILE}" 2>&1 &
     echo $! > "${PID_FILE}"
     sleep 1
-    if status; then
-        log_msg "started pid $(cat ${PID_FILE})"
-        return 0
-    else
-        log_msg "failed to start, see log"
+    if ! status; then
+        log_msg "failed to start web service, see log"
         return 1
     fi
+    log_msg "started pid $(cat ${PID_FILE})"
+    if [ -f "${APP_DIR}/src/trim-bridge.js" ]; then
+        nohup "$NODE_BIN" src/trim-bridge.js --run >> "${LOG_FILE}" 2>&1 &
+        echo $! > "${BRIDGE_PID_FILE}"
+        sleep 1
+        if kill -0 "$(cat ${BRIDGE_PID_FILE})" 2>/dev/null; then
+            log_msg "trim-bridge started pid $(cat ${BRIDGE_PID_FILE})"
+        else
+            log_msg "trim-bridge failed to start; web service remains available"
+            rm -f "${BRIDGE_PID_FILE}"
+        fi
+    fi
+    return 0
 }
 
 stop_process() {
     log_msg "Stopping process ..."
+    if [ -r "${BRIDGE_PID_FILE}" ]; then
+        bpid=$(head -n 1 "${BRIDGE_PID_FILE}" | tr -d '[:space:]')
+        if check_process "${bpid}"; then
+            log_msg "send TERM to trim-bridge ${bpid}"
+            kill -TERM "${bpid}" >> "${LOG_FILE}" 2>&1
+            local bc=0
+            while check_process "${bpid}" && [ $bc -lt 10 ]; do sleep 1; bc=$((bc + 1)); done
+            if check_process "${bpid}"; then kill -KILL "${bpid}"; sleep 1; fi
+        fi
+        rm -f "${BRIDGE_PID_FILE}"
+    fi
     if [ -r "${PID_FILE}" ]; then
         pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
         if ! check_process "${pid}"; then

@@ -9,7 +9,7 @@
   "apps": {
     "subtitlecat": {
       "display_name": "让尘字幕助手",
-      "desc": "为飞牛 fnOS 打造的中文字幕管家：一键搜索番号、自动下载简体中文外挂字幕并按规范命名写回影片目录，支持缺字幕扫描、旧字幕重命名与代理。",
+      "desc": "飞牛 fnOS 中文字幕管家：搜索番号、自动下载简体中文外挂字幕、缺字幕扫描、代理，并可在影视原位置接管字幕搜索与下载。",
       "platform": [
         "x86"
       ],
@@ -23,6 +23,13 @@
       "is_docker": false,
       "details_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool",
       "releases": {
+        "1.0.4": {
+          "packages": {
+            "x86": {
+              "download_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.4/subtitlecat.fpk"
+            }
+          }
+        },
         "1.0.3": {
           "packages": {
             "x86": {

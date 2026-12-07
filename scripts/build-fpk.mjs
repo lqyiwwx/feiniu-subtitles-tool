@@ -18,6 +18,9 @@ mkdirSync(serverDir, { recursive: true });
 
 cpSync(resolve(root, 'src'), resolve(serverDir, 'src'), { recursive: true });
 cpSync(resolve(root, 'public'), resolve(serverDir, 'public'), { recursive: true });
+const docsDir = resolve(pkgDir, 'docs');
+rmSync(docsDir, { recursive: true, force: true });
+if (existsSync(resolve(root, 'docs'))) cpSync(resolve(root, 'docs'), docsDir, { recursive: true });
 cpSync(resolve(root, 'package.json'), resolve(serverDir, 'package.json'));
 if (existsSync(resolve(root, 'package-lock.json'))) {
   cpSync(resolve(root, 'package-lock.json'), resolve(serverDir, 'package-lock.json'));

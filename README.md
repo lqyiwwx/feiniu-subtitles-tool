@@ -123,6 +123,32 @@ https://github.com/lqyiwwx/feiniu-subtitles-tool
 
 希望进入 FnDepot 聚合源时，到 https://github.com/EWEDLCM/FnDepot 提 Issue/PR，附上源地址与 `apps.subtitlecat` 条目即可。要点：`schema_version` 为字符串 `"2"`、`appname` 与 manifest 一致、版本号与 fpk 内 manifest 一致、下载直链可访问。
 
+## v1.0.4 原位置接管飞牛影视（实验性）
+
+v1.0.4 在 v1.0.3 的“提前写同名外挂字幕”基础上，增加可逆的实时接管层：在飞牛影视原来的「搜索字幕 / 字幕」按钮位置打开让尘字幕助手的搜索框，选择后由本应用下载并写回影片目录，同时通过 socket 转发把外挂字幕注入影视的字幕流列表。核心实现见 docs/trim-bridge.md。
+
+使用前提：
+
+- 应用需以 root 权限安装/运行，才能接管影视的 Unix Socket 与写入前端静态文件；普通 package 权限只会启用 v1.0.3 的“同目录外挂字幕”接管方式。
+- manifest 已声明 install_dep_apps = trim.media，请先确保飞牛影视已安装，再安装本应用。
+- 接管层会自动备份影视 index.html（index.html.trim-orig），卸载或执行 node src/trim-bridge.js --remove 可完整还原，影视行为恢复原样。
+
+工作方式：
+
+1. 启动后以原子改名方式接管 /var/run/trim_media.sock，原 socket 备份为 /var/run/trim_media_upstream.sock；
+2. 全程透传影视与后端的通信，仅在 /v/api/v1/stream 响应里追加本应用写入的同目录 .srt/.ass/.vtt 外挂字幕流；
+3. 字幕内容由 /v/api/v1/subtitle/dl/sc%3A... 从本地索引直接返回，无需改动影视数据库；
+4. 前端注入脚本挂钩影视播放页的「字幕 / 搜索字幕」按钮，在原位置弹出本应用的搜索下载框（默认查询当前影片番号，结果含中文标签），下载走本应用 API；
+5. 守护进程每 2 秒检查 socket 接管状态，每 60 秒检查前端注入，中断后自动恢复。
+
+查看状态与回滚：
+
+~~~bash
+node src/trim-bridge.js --status    # 查看 socket、前端注入与最近影片
+node src/trim-bridge.js --install   # 仅重新应用前端注入
+node src/trim-bridge.js --remove    # 还原影视 socket 与 index.html
+~~~
+
 ## 接管飞牛影视字幕
 
 飞牛影视读取同目录同名的外挂字幕，其自带「自动下载字幕」只在没有内嵌字幕轨时触发，语言和版本无法保证。让尘字幕助手的做法是提前把正确的中文字幕放到影片旁边：

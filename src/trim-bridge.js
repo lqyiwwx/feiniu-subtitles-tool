@@ -1,0 +1,498 @@
+import http from 'node:http';
+import net from 'node:net';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { baseOf, extOf, isSubtitle, detectSubtitleLang } from './naming.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const LISTEN = process.env.TRIM_MEDIA_SOCKET || '/var/run/trim_media.sock';
+const UPSTREAM = process.env.TRIM_MEDIA_SOCKET_UPSTREAM || '/var/run/trim_media_upstream.sock';
+const STATE_DIR = process.env.SC_DATA_DIR || process.env.TRIM_PKGVAR || path.join(process.cwd(), 'data');
+const LOG_FILE = path.join(STATE_DIR, 'trim-bridge.log');
+const INDEX_FILE = path.join(STATE_DIR, 'subtitle-index.json');
+const LAST_FILE = path.join(STATE_DIR, 'last-media.json');
+const APP_PORT = Number(process.env.PORT || process.env.APP_PORT || process.env.TRIM_SERVICE_PORT || 8797);
+const APP_VERSION = (function () {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || '1.0.4'; }
+  catch (e) { return '1.0.4'; }
+})();
+const BRIDGE_PREFIX = '/v/__subtitlecat';
+const SUB_PREFIX = 'sc:';
+const TEXT_SUB_RE = /\.(srt|ass|ssa|vtt|smi|sbv|ttml)$/i;
+
+let server = null;
+let listenerIno = 0;
+let socketMeta = { mode: 0o660, uid: 0, gid: 0 };
+let subtitleIndex = new Map();
+let lastMedia = null;
+
+function ensureDir(p) { try { fs.mkdirSync(p, { recursive: true }); } catch (e) {} }
+function log() {
+  const line = new Date().toISOString() + ' ' + Array.from(arguments).join(' ');
+  try { ensureDir(STATE_DIR); fs.appendFileSync(LOG_FILE, line + '\n'); } catch (e) {}
+  console.log('[trim-bridge] ' + line);
+}
+function sha1(s) { return crypto.createHash('sha1').update(String(s)).digest('hex'); }
+function guidFor(file) { return SUB_PREFIX + sha1(path.resolve(file)).slice(0, 24); }
+
+function loadIndex() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(INDEX_FILE, 'utf8'));
+    for (const k of Object.keys(raw || {})) {
+      if (raw[k] && raw[k].path) subtitleIndex.set(k, raw[k]);
+    }
+  } catch (e) {}
+}
+function saveIndex() {
+  try {
+    ensureDir(STATE_DIR);
+    const obj = {};
+    for (const [k, v] of subtitleIndex.entries()) obj[k] = v;
+    fs.writeFileSync(INDEX_FILE, JSON.stringify(obj, null, 2));
+  } catch (e) { log('save index failed', e.message); }
+}
+function loadLast() {
+  try { lastMedia = JSON.parse(fs.readFileSync(LAST_FILE, 'utf8')); } catch (e) {}
+}
+function saveLast() {
+  try { ensureDir(STATE_DIR); fs.writeFileSync(LAST_FILE, JSON.stringify(lastMedia, null, 2)); } catch (e) {}
+}
+
+function filterHeaders(h, keepEncoding) {
+  const out = Object.assign({}, h || {});
+  delete out.connection;
+  delete out['keep-alive'];
+  delete out['proxy-connection'];
+  delete out['transfer-encoding'];
+  if (!keepEncoding) delete out['accept-encoding'];
+  return out;
+}
+
+function sendJson(res, code, obj) {
+  const body = Buffer.from(JSON.stringify(obj));
+  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store' });
+  res.end(body);
+}
+function sendText(res, code, text) {
+  const body = Buffer.isBuffer(text) ? text : Buffer.from(String(text || ''));
+  res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store' });
+  res.end(body);
+}
+
+function isBridgePath(u) {
+  return u === '/__subtitlecat' || u.indexOf('/__subtitlecat/') === 0 ||
+    u === BRIDGE_PREFIX || u.indexOf(BRIDGE_PREFIX + '/') === 0;
+}
+function bridgeSubPath(u) {
+  let p = u;
+  if (p.indexOf(BRIDGE_PREFIX) === 0) p = p.slice(BRIDGE_PREFIX.length);
+  else if (p.indexOf('/__subtitlecat') === 0) p = p.slice('/__subtitlecat'.length);
+  if (!p) p = '/';
+  return p;
+}
+function isStreamUrl(u) { return /\/api\/v1\/stream(?:\?|$)/.test(String(u || '')); }
+function isDownloadUrl(u) { return /\/api\/v1\/subtitle\/dl\//i.test(String(u || '')); }
+function downloadGuid(u) {
+  const m = /\/api\/v1\/subtitle\/dl\/([^/?#]+)/i.exec(String(u || ''));
+  if (!m) return '';
+  try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+}
+
+function proxyRaw(req, res, opts) {
+  opts = opts || {};
+  const headers = filterHeaders(req.headers, opts.keepEncoding);
+  if (opts.forceIdentity) headers['accept-encoding'] = 'identity';
+  const preq = http.request({ socketPath: UPSTREAM, path: req.url, method: req.method, headers: headers }, function (pres) {
+    const outHeaders = Object.assign({}, pres.headers);
+    delete outHeaders.connection;
+    delete outHeaders['keep-alive'];
+    delete outHeaders['transfer-encoding'];
+    res.writeHead(pres.statusCode || 502, outHeaders);
+    pres.pipe(res);
+  });
+  preq.on('error', function (e) {
+    log('upstream error', req.method, req.url, e.message);
+    if (!res.headersSent) sendJson(res, 502, { error: 'upstream unavailable', detail: e.message });
+    else try { res.end(); } catch (x) {}
+  });
+  req.pipe(preq);
+}
+
+function labelFor(name) {
+  const lang = detectSubtitleLang(name, '');
+  if (lang === 'zh') return '简体中文';
+  if (lang === 'zh-TW') return '繁体中文';
+  if (lang === 'en') return 'English';
+  if (lang === 'ja') return '日本語';
+  if (lang === 'ko') return '한국어';
+  return '字幕';
+}
+function codecFor(name) {
+  const e = extOf(name);
+  if (e === '.ass' || e === '.ssa') return 'ass';
+  if (e === '.vtt') return 'webvtt';
+  if (e === '.ttml') return 'ttml';
+  return 'subrip';
+}
+function languageFor(name) {
+  const lang = detectSubtitleLang(name, '');
+  if (lang === 'zh' || lang === 'zh-TW') return 'chi';
+  if (lang === 'en') return 'eng';
+  if (lang === 'ja') return 'jpn';
+  if (lang === 'ko') return 'kor';
+  return 'und';
+}
+
+function addSiblingSubtitles(filePath, streams) {
+  if (!filePath) return [];
+  let names = [];
+  try { names = fs.readdirSync(path.dirname(filePath)); } catch (e) { return []; }
+  const base = baseOf(path.basename(filePath)).toLowerCase();
+  const existing = new Set((streams || []).map(function (s) { return String(s && (s.file_name || s.path || '')).toLowerCase(); }));
+  const added = [];
+  let seq = 9000;
+  for (const name of names) {
+    const lower = name.toLowerCase();
+    if (!lower.startsWith(base + '.')) continue;
+    if (!TEXT_SUB_RE.test(name)) continue;
+    if (existing.has(lower)) continue;
+    const full = path.join(path.dirname(filePath), name);
+    try { if (!fs.statSync(full).isFile()) continue; } catch (e) { continue; }
+    const guid = guidFor(full);
+    const rec = { guid: guid, path: full, name: name, at: new Date().toISOString() };
+    subtitleIndex.set(guid, rec);
+    added.push({
+      guid: guid,
+      index: seq++,
+      codec_name: codecFor(name),
+      codec_type: 'subtitle',
+      format: extOf(name).replace('.', ''),
+      is_external: 1,
+      extra_file: 1,
+      is_bitmap: 0,
+      language: languageFor(name),
+      title: labelFor(name) + ' · 让尘',
+      file_name: name,
+      path: full,
+      subtitle_link: '/v/api/v1/subtitle/dl/' + encodeURIComponent(guid)
+    });
+    existing.add(lower);
+  }
+  if (added.length) saveIndex();
+  return added;
+}
+
+function enhanceStream(json) {
+  const d = json && (json.data || json);
+  if (!d || typeof d !== 'object') return false;
+  const files = Array.isArray(d.files) ? d.files : (d.file_stream ? [d.file_stream] : []);
+  const vs = Array.isArray(d.video_streams) ? d.video_streams : (d.video_stream ? [d.video_stream] : []);
+  const v = vs[0] || {};
+  const f = files[0] || {};
+  const fp = f.path || '';
+  if (fp) {
+    lastMedia = {
+      path: fp,
+      dir: path.dirname(fp),
+      base: baseOf(f.file_name || path.basename(fp)),
+      name: f.file_name || path.basename(fp),
+      title: v.title || f.file_name || path.basename(fp),
+      mediaGuid: v.media_guid || d.media_guid || '',
+      at: new Date().toISOString()
+    };
+    saveLast();
+  }
+  const streams = Array.isArray(d.subtitle_streams) ? d.subtitle_streams : [];
+  const added = addSiblingSubtitles(fp, streams);
+  if (added.length) d.subtitle_streams = streams.concat(added);
+  return true;
+}
+
+function proxyStream(req, res) {
+  const headers = filterHeaders(req.headers);
+  headers['accept-encoding'] = 'identity';
+  const preq = http.request({ socketPath: UPSTREAM, path: req.url, method: req.method, headers: headers }, function (pres) {
+    const chunks = [];
+    let total = 0;
+    let tooBig = false;
+    pres.on('data', function (c) {
+      total += c.length;
+      if (total > 8 * 1024 * 1024) tooBig = true;
+      if (!tooBig) chunks.push(c);
+    });
+    pres.on('end', function () {
+      const raw = tooBig ? null : Buffer.concat(chunks);
+      let json = null;
+      if (raw) { try { json = JSON.parse(raw.toString('utf8')); } catch (e) {} }
+      if (json && enhanceStream(json)) {
+        const body = Buffer.from(JSON.stringify(json));
+        const h = Object.assign({}, pres.headers);
+        delete h['content-encoding'];
+        delete h['transfer-encoding'];
+        h['content-type'] = 'application/json; charset=utf-8';
+        h['content-length'] = String(body.length);
+        res.writeHead(pres.statusCode || 200, h);
+        res.end(body);
+      } else {
+        const h = Object.assign({}, pres.headers);
+        delete h.connection;
+        delete h['keep-alive'];
+        delete h['transfer-encoding'];
+        res.writeHead(pres.statusCode || 502, h);
+        res.end(raw || Buffer.alloc(0));
+      }
+    });
+    pres.on('error', function (e) { if (!res.headersSent) sendJson(res, 502, { error: e.message }); else try { res.end(); } catch (x) {} });
+  });
+  preq.on('error', function (e) {
+    log('stream upstream error', req.url, e.message);
+    if (!res.headersSent) sendJson(res, 502, { error: 'upstream unavailable', detail: e.message }); else try { res.end(); } catch (x) {}
+  });
+  req.pipe(preq);
+}
+
+function serveSubtitle(req, res, guid) {
+  let rec = subtitleIndex.get(guid);
+  if (!rec) {
+    for (const [k, v] of subtitleIndex.entries()) { if (k === guid) { rec = v; break; } }
+  }
+  if (!rec || !rec.path || !fs.existsSync(rec.path)) return sendJson(res, 404, { error: 'subtitle not found', guid: guid });
+  let body;
+  try { body = fs.readFileSync(rec.path); } catch (e) { return sendJson(res, 500, { error: e.message }); }
+  const headers = {
+    'content-type': 'application/octet-stream',
+    'content-length': body.length,
+    'cache-control': 'no-store',
+    'content-disposition': 'inline; filename="' + encodeURIComponent(rec.name || path.basename(rec.path)) + '"'
+  };
+  if (req.method === 'HEAD') { res.writeHead(200, headers); res.end(); return; }
+  res.writeHead(200, headers);
+  res.end(body);
+}
+
+function proxyApp(req, res, subPath) {
+  let p = subPath || '/';
+  if (p.indexOf('/app') === 0) p = p.slice(4) || '/';
+  if (p === '') p = '/';
+  const headers = filterHeaders(req.headers);
+  delete headers.host;
+  headers.host = '127.0.0.1:' + APP_PORT;
+  const preq = http.request({ host: '127.0.0.1', port: APP_PORT, path: p, method: req.method, headers: headers }, function (pres) {
+    const h = Object.assign({}, pres.headers);
+    delete h.connection;
+    delete h['keep-alive'];
+    delete h['transfer-encoding'];
+    res.writeHead(pres.statusCode || 502, h);
+    pres.pipe(res);
+  });
+  preq.on('error', function (e) {
+    log('app proxy error', p, e.message);
+    if (!res.headersSent) sendJson(res, 502, { error: '字幕助手服务未启动', detail: e.message }); else try { res.end(); } catch (x) {}
+  });
+  req.pipe(preq);
+}
+
+function handleBridge(req, res, u) {
+  const p = bridgeSubPath(u);
+  const pathOnly = p.split('?')[0];
+  if (pathOnly === '/last' || pathOnly === '/last/') {
+    if (!lastMedia) return sendJson(res, 200, { ok: false, media: null });
+    const age = Date.now() - Date.parse(lastMedia.at || 0);
+    return sendJson(res, 200, { ok: true, ageMs: age, media: lastMedia });
+  }
+  if (pathOnly === '/status' || pathOnly === '/health') {
+    return sendJson(res, 200, {
+      ok: true, version: APP_VERSION, listen: LISTEN, upstream: UPSTREAM,
+      listening: !!(server && server.listening), lastMedia: lastMedia, subtitles: subtitleIndex.size
+    });
+  }
+  if (pathOnly === '/app' || pathOnly.indexOf('/app/') === 0) return proxyApp(req, res, p);
+  if (pathOnly.indexOf('/dl/') === 0) return serveSubtitle(req, res, decodeURIComponent(pathOnly.slice(4)));
+  return sendJson(res, 404, { error: 'bridge route not found', path: p });
+}
+
+function handleRequest(req, res) {
+  const u = req.url || '/';
+  if (isBridgePath(u)) return handleBridge(req, res, u);
+  if (isDownloadUrl(u)) {
+    const guid = downloadGuid(u);
+    if (guid.indexOf(SUB_PREFIX) === 0) return serveSubtitle(req, res, guid);
+    return proxyRaw(req, res);
+  }
+  if (isStreamUrl(u)) return proxyStream(req, res);
+  return proxyRaw(req, res);
+}
+
+function handleUpgrade(req, socket, head) {
+  const up = net.connect(UPSTREAM);
+  up.on('connect', function () {
+    if (head && head.length) up.write(head);
+    socket.pipe(up);
+    up.pipe(socket);
+  });
+  up.on('error', function () { try { socket.destroy(); } catch (e) {} });
+  socket.on('error', function () { try { up.destroy(); } catch (e) {} });
+}
+
+function currentSocketIsOurs() {
+  if (!server || !server.listening) return false;
+  try { return fs.statSync(LISTEN).ino === listenerIno; } catch (e) { return false; }
+}
+function readSocketMeta() {
+  try {
+    const st = fs.statSync(LISTEN);
+    socketMeta = { mode: st.mode & 0o777, uid: st.uid, gid: st.gid };
+  } catch (e) {}
+}
+function ensureListener() {
+  if (currentSocketIsOurs()) return;
+  if (fs.existsSync(LISTEN)) {
+    try {
+      readSocketMeta();
+      if (fs.existsSync(UPSTREAM)) fs.unlinkSync(UPSTREAM);
+      fs.renameSync(LISTEN, UPSTREAM);
+      log('takeover: renamed existing socket to ' + UPSTREAM);
+    } catch (e) { log('takeover rename failed', e.message); }
+  }
+  if (server) { try { server.close(); } catch (e) {} server = null; listenerIno = 0; }
+  if (!fs.existsSync(UPSTREAM)) { log('waiting for trim-media socket at ' + UPSTREAM); return; }
+  const s = http.createServer(handleRequest);
+  s.on('upgrade', handleUpgrade);
+  s.on('clientError', function (err, sock) { try { sock.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch (e) {} });
+  s.on('error', function (e) {
+    log('listen error', e.message);
+    if (server === s) { server = null; listenerIno = 0; }
+  });
+  s.listen(LISTEN, function () {
+    server = s;
+    try {
+      listenerIno = fs.statSync(LISTEN).ino;
+      fs.chmodSync(LISTEN, socketMeta.mode || 0o660);
+      try { fs.chownSync(LISTEN, socketMeta.uid || 0, socketMeta.gid || 0); } catch (e) {}
+    } catch (e) {}
+    log('listening on ' + LISTEN + ' -> ' + UPSTREAM + ' ino=' + listenerIno);
+  });
+}
+function stopListener() {
+  const ino = listenerIno;
+  listenerIno = 0;
+  if (server) { try { server.close(); } catch (e) {} server = null; }
+  try {
+    if (ino && fs.existsSync(LISTEN)) {
+      const st = fs.statSync(LISTEN);
+      if (st.ino === ino) fs.unlinkSync(LISTEN);
+    }
+  } catch (e) {}
+  try {
+    if (fs.existsSync(UPSTREAM)) {
+      if (fs.existsSync(LISTEN)) fs.unlinkSync(LISTEN);
+      fs.renameSync(UPSTREAM, LISTEN);
+      log('restored official socket ' + LISTEN);
+    }
+  } catch (e) { log('restore socket failed', e.message); }
+}
+
+function findMediaStatic() {
+  const candidates = [];
+  if (process.env.TRIM_MEDIA_STATIC) candidates.push(process.env.TRIM_MEDIA_STATIC);
+  candidates.push('/usr/local/apps/@appcenter/trim.media/static');
+  for (let i = 1; i <= 9; i++) {
+    candidates.push('/vol' + i + '/@appcenter/trim.media/static');
+    candidates.push('/vol' + i + '/@appstore/trim.media/static');
+  }
+  for (const c of candidates) {
+    try { if (fs.existsSync(path.join(c, 'index.html'))) return c; } catch (e) {}
+  }
+  return null;
+}
+function scriptSource() {
+  const candidates = [
+    path.join(__dirname, '..', 'public', 'trim-inject.js'),
+    path.join(process.env.TRIM_APPDEST || '', 'server', 'public', 'trim-inject.js'),
+    path.join(process.cwd(), 'public', 'trim-inject.js')
+  ];
+  for (const c of candidates) { try { if (fs.existsSync(c)) return c; } catch (e) {} }
+  return null;
+}
+function ensureFrontendInjection() {
+  const staticDir = findMediaStatic();
+  if (!staticDir) return false;
+  const src = scriptSource();
+  if (!src) { log('trim-inject.js source not found'); return false; }
+  const htmlPath = path.join(staticDir, 'index.html');
+  const jsTarget = path.join(staticDir, 'trim-inject.js');
+  try {
+    let html = fs.readFileSync(htmlPath, 'utf8');
+    const tag = '<script src="/v/static/trim-inject.js?v=' + APP_VERSION + '"></script>';
+    const hasCurrent = html.indexOf('/v/static/trim-inject.js?v=' + APP_VERSION) !== -1;
+    if (!hasCurrent) {
+      if (!fs.existsSync(htmlPath + '.trim-orig')) fs.copyFileSync(htmlPath, htmlPath + '.trim-orig');
+      html = html.replace(/<script[^>]*trim-inject\.js[^>]*><\/script>/ig, '');
+      if (/<head[^>]*>/i.test(html)) html = html.replace(/<head([^>]*)>/i, '<head$1>' + tag);
+      else { log('no <head> in ' + htmlPath); return false; }
+      fs.writeFileSync(htmlPath, html, 'utf8');
+      fs.copyFileSync(src, jsTarget);
+      try { fs.chmodSync(jsTarget, 0o644); } catch (e) {}
+      log('frontend injection applied to ' + htmlPath);
+    } else if (!fs.existsSync(jsTarget)) {
+      fs.copyFileSync(src, jsTarget);
+      log('frontend script restored');
+    }
+    return true;
+  } catch (e) { log('frontend injection failed', e.message); return false; }
+}
+function removeFrontendInjection() {
+  const staticDir = findMediaStatic();
+  if (!staticDir) return;
+  const htmlPath = path.join(staticDir, 'index.html');
+  try {
+    let html = fs.readFileSync(htmlPath, 'utf8');
+    const next = html.replace(/<script[^>]*trim-inject\.js[^>]*><\/script>/ig, '');
+    if (next !== html) fs.writeFileSync(htmlPath, next, 'utf8');
+    const jsTarget = path.join(staticDir, 'trim-inject.js');
+    if (fs.existsSync(jsTarget)) fs.unlinkSync(jsTarget);
+    log('frontend injection removed');
+  } catch (e) { log('remove injection failed', e.message); }
+}
+
+function printStatus() {
+  const staticDir = findMediaStatic();
+  let injected = false;
+  if (staticDir) { try { injected = fs.readFileSync(path.join(staticDir, 'index.html'), 'utf8').indexOf('trim-inject.js') !== -1; } catch (e) {} }
+  console.log(JSON.stringify({
+    listen: LISTEN, upstream: UPSTREAM,
+    upstreamExists: fs.existsSync(UPSTREAM), listenExists: fs.existsSync(LISTEN),
+    running: !!(server && server.listening), lastMedia: lastMedia,
+    mediaStatic: staticDir, injected: injected, subtitles: subtitleIndex.size
+  }, null, 2));
+}
+
+function shutdown() {
+  log('shutdown requested');
+  stopListener();
+  removeFrontendInjection();
+  process.exit(0);
+}
+
+const cmd = process.argv[2] || '--run';
+loadIndex();
+loadLast();
+if (cmd === '--status') { ensureFrontendInjection(); printStatus(); process.exit(0); }
+if (cmd === '--remove') { stopListener(); removeFrontendInjection(); process.exit(0); }
+if (cmd === '--install') { ensureFrontendInjection(); process.exit(0); }
+if (cmd === '--run' || cmd === '--supervise') {
+  ensureDir(STATE_DIR);
+  log('starting trim bridge v' + APP_VERSION + ' appPort=' + APP_PORT);
+  ensureFrontendInjection();
+  ensureListener();
+  setInterval(ensureListener, 2000);
+  setInterval(ensureFrontendInjection, 60000);
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+  process.on('uncaughtException', function (e) { log('uncaught', e && e.stack || e); });
+} else {
+  console.log('usage: node src/trim-bridge.js [--run|--supervise|--install|--status|--remove]');
+  process.exit(1);
+}
