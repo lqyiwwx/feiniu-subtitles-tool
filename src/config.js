@@ -9,9 +9,9 @@ const DEFAULTS = {
   naming: { chineseTag: 'zh', overwriteExisting: false },
   request: { timeoutMs: 20000, retry: 2, minGapMs: 700 },
   devRoots: [],
-  schedule: { enabled: false, mode: 'daily', time: '03:00', weekday: 1, monthday: 1, root: '', roots: [], autoDownload: false, downloadMode: 'most', maxDownload: 5 },
-  realtime: { enabled: false, roots: [], watchMode: 'native', autoDownload: true, downloadMode: 'most', maxDownload: 5 },
-  scan: { autoDownload: false, downloadMode: 'most', maxDownload: 5 }
+  schedule: { enabled: false, mode: 'daily', time: '03:00', weekday: 1, monthday: 1, root: '', roots: [], autoDownload: false, downloadMode: 'most', maxDownload: 10 },
+  realtime: { enabled: false, roots: [], watchMode: 'native', autoDownload: true, downloadMode: 'most', maxDownload: 10 },
+  scan: { autoDownload: false, downloadMode: 'most', maxDownload: 10 }
 };
 
 function deepMerge(base, over) {

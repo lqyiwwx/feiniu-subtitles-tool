@@ -74,12 +74,11 @@ async function runJob() {
       const max = Math.max(1, Number(job.maxDownload || 10));
       let count = 0;
       for (const it of final.items) {
-        if (count >= max) break;
         if (it.hasChinese) continue;
         try {
           const q = (it.base.match(/([A-Za-z]{2,10})[-_ ]?(\d{2,6})/) || []);
           const query = q ? (q[1] + '-' + q[2]) : it.base;
-          count += await autoDownloadForItem(it, job.downloadMode, query, { mode: 'scan' });
+          count += await autoDownloadForItem(it, job.downloadMode, query, { mode: 'scan' }, max);
         } catch (e) { appendAutoLog({ status: 'error', dir: it.dir, base: it.base, error: e.message }); }
       }
       appendAutoLog({ status: 'finish', downloaded: count, max: max, mode: 'scan' });
@@ -123,7 +122,7 @@ app.post('/api/scan/start', function (req, res) {
   const root = path.resolve(body.path || roots[0]);
   if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) return res.status(400).json({ error: '目录不存在：' + root });
   if (!isUnderAllowed(root)) return res.status(403).json({ error: '该目录不在授权范围内' });
-  if (body.autoDownload !== undefined || body.downloadMode !== undefined || body.maxDownload !== undefined) saveConfig({ scan: { autoDownload: !!body.autoDownload, downloadMode: body.downloadMode || 'most', maxDownload: Math.max(1, Number(body.maxDownload) || 5) } });
+  if (body.autoDownload !== undefined || body.downloadMode !== undefined || body.maxDownload !== undefined) saveConfig({ scan: { autoDownload: !!body.autoDownload, downloadMode: body.downloadMode || 'most', maxDownload: Math.max(1, Number(body.maxDownload) || 10) } });
   const started = jobStart(root, body.onlyMissing, body.autoDownload, body.downloadMode, body.maxDownload);
   res.json({ ok: true, started, state: job.state });
 });
@@ -346,13 +345,14 @@ function selectStrategy(rows, mode) {
   function dn(x) { return Number(x.downloads != null ? x.downloads : (x.downloadCount || x.count || 0)) || 0; }
   return input.sort(function (a, b) { return dn(b) - dn(a); });
 }
-async function autoDownloadForItem(it, mode, query, logPrefix) {
+async function autoDownloadForItem(it, mode, query, logPrefix, perItemMax) {
   const r = await searchAll(query, loadConfig().proxy);
   if (!r.results.length) return 0;
   let ranked = selectStrategy(r.results, mode);
+  const cap = Math.max(1, Number(perItemMax || 10));
   if (mode === 'all') {
     let n = 0;
-    for (const row of ranked) {
+    for (const row of ranked.slice(0, cap)) {
       try {
         const d = await performDownload(row.href, it.dir, it.base, { onExisting: 'keep', query: query, auto: true, sourceName: row.name });
         appendAutoLog(Object.assign({ status: 'downloaded', dir: it.dir, base: it.base, fileName: d.fileName, sourceHref: row.href, sourceName: row.name, pageUrl: d.record.sourceUrl }, logPrefix || {}));
@@ -399,16 +399,15 @@ async function scheduledTask(s) {
       appendAutoLog({ status: 'scan', root: root, total: result.total });
     }
     if (!s.autoDownload) return;
-    const max = Math.max(1, Number(s.maxDownload || 5));
+    const max = Math.max(1, Number(s.maxDownload || 10));
     const dlMode = s.downloadMode || 'most';
     let count = 0;
     const missing = result.items.filter(function (i) { return !i.hasChinese; });
     for (const it of missing) {
-      if (count >= max) break;
       try {
         const q = (it.base.match(/([A-Za-z]{2,10})[-_ ]?(\d{2,6})/) || []);
         const query = q ? (q[1] + '-' + q[2]) : it.base;
-        count += await autoDownloadForItem(it, dlMode, query, { mode: mode });
+        count += await autoDownloadForItem(it, dlMode, query, { mode: mode }, max);
       } catch (e) { appendAutoLog({ status: 'error', dir: it.dir, base: it.base, error: e.message }); }
     }
     appendAutoLog({ status: 'finish', downloaded: count, max: max, mode: mode });

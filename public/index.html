@@ -25,9 +25,8 @@
       <div class="row wrap scan-controls">
         <button id="btn-scan" class="primary">▶ 开始扫描</button>
         <button id="btn-stop" class="ghost hidden">⏹ 停止</button>
-        <label class="check"><input type="checkbox" id="only-missing"> 只看缺中文字幕</label>
         <label class="check"><input type="checkbox" id="scan-autodl"> 扫描后自动下载</label>
-        <label class="scan-max-label" title="本轮最多下载多少个字幕">最多 <input id="scan-max" type="number" min="1" max="50" value="5" style="width:62px"> 个</label>
+        <label class="scan-max-label" title="每部影片最多下载多少个字幕">每部最多 <input id="scan-max" type="number" min="1" max="50" value="10" style="width:62px"> 个</label>
         <select id="scan-dl-mode" title="自动下载策略">
           <option value="none">不自动下载</option>
           <option value="all">下载全部字幕</option>
@@ -40,7 +39,7 @@
     </div>
     <div class="card">
       <div class="card-title">影片列表</div>
-      <div class="row wrap" style="margin-bottom:8px"><input id="scan-filter" placeholder="筛选影片名" style="flex:1;min-width:160px"><select id="scan-sort"><option value="name">按影片名</option><option value="status">按字幕状态</option></select><button id="scan-sortdir" class="ghost" title="切换升降序">↑ 升序</button></div>
+      <div class="row wrap" style="margin-bottom:8px"><input id="scan-filter" placeholder="筛选影片名" style="flex:1;min-width:160px"><label class="check"><input type="checkbox" id="only-missing"> 只看缺中文字幕</label><span class="muted small">点表头排序</span></div>
       <div id="scan-table"></div>
       <div class="pager" id="scan-pager"></div>
     </div>
@@ -80,7 +79,7 @@
           <option value="most">下载量最多的字幕</option>
           <option value="upmost">👍 且下载量最多</option>
         </select></label>
-        <label>本轮最多下载多少个字幕 <input id="sch-max" type="number" min="1" max="50" value="5"><span class="help">达到数量后停止本轮自动下载，不限制扫描出的影片数量。策略为「下载量最多 / 👍且最多」时，一部影片通常只下载 1 个，因此这个数约等于最多处理几部影片。</span></label>
+        <label>每部影片最多下载多少个字幕 <input id="sch-max" type="number" min="1" max="50" value="10"><span class="help">每部影片最多下载的字幕数，默认 10 个。「下载量最多 / 👍且最多」每部只下载 1 个；「下载全部字幕」最多下载到这里设定的数量。</span></label>
       </div>
       <div class="row wrap" style="margin-top:14px"><button id="btn-save-schedule" class="primary">保存定时设置</button><span id="sch-result" class="muted"></span></div>
     </div>
@@ -97,7 +96,7 @@
           <option value="most">下载量最多的字幕</option>
           <option value="upmost">👍 且下载量最多</option>
         </select></label>
-        <label>本轮最多下载多少个字幕 <input id="rt-max" type="number" min="1" max="50" value="5"><span class="help">达到数量后停止本轮自动下载。策略选「下载全部字幕」时，1 部影片可能下载多个字幕；按数量上限控制，避免远程目录一次抓取过多。</span></label>
+        <label>每部影片最多下载多少个字幕 <input id="rt-max" type="number" min="1" max="50" value="10"><span class="help">每部新增影片最多下载的字幕数，默认 10 个；「下载全部字幕」时按此上限截断。</span></label>
       </div>
       <div class="sub-title">检测目录（可多选）</div>
       <div id="rt-roots" class="rootchecks"></div>
@@ -130,7 +129,6 @@
       <div class="row"><button id="btn-refresh-history" class="ghost">刷新</button><span class="muted">下载字幕日志与扫描、定时日志</span></div>
       <div class="subtabs subtabs-log"><button data-action="log-tab" data-log="download" class="active">下载日志</button><button data-action="log-tab" data-log="scan">扫描日志</button></div>
       <div id="log-download">
-        <div class="row"><select id="hist-sort"><option value="time">按时间</option><option value="base">按影片</option><option value="fileName">按字幕文件</option></select><button id="hist-sortdir" class="ghost" title="切换升降序">↓ 降序</button></div>
         <div id="history-table"></div>
         <div class="pager" id="hist-pager"></div>
       </div>

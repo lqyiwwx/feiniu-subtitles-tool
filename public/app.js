@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var BASE = location.pathname.indexOf('/app/subtitlecat') === 0 ? '/app/subtitlecat' : '';
-  var state = { roots: [], path: null, hint: '', scanItems: [], activeVideo: null, proxy: null, pollTimer: null, starTargets: {}, openRow: null, searchSnapshot: null, cfgCache: null, scanCfg: {}, version: '未知', scanPage: 1, scanSort: 'name', scanDir: 'asc', scanFilter: '', histPage: 1, histSort: 'time', histDir: 'desc', histItems: [], autoItems: [] };
+  var state = { roots: [], path: null, hint: '', scanItems: [], activeVideo: null, proxy: null, pollTimer: null, starTargets: {}, openRow: null, searchSnapshot: null, cfgCache: null, scanCfg: {}, version: '未知', scanPage: 1, scanSort: 'name', scanDir: 'asc', scanFilter: '', onlyMissingFilter: false, histPage: 1, histSort: 'time', histDir: 'desc', histItems: [], autoItems: [], searchSort: 'name', searchDir: 'asc' };
 
   function api(path, opts) {
     opts = opts || {};
@@ -116,12 +116,12 @@
     if ($('sch-time')) $('sch-time').value = s.time || '03:00';
     if ($('sch-autodl')) $('sch-autodl').checked = !!s.autoDownload;
     if ($('sch-dl-mode')) $('sch-dl-mode').value = s.downloadMode || 'most';
-    if ($('sch-max')) $('sch-max').value = s.maxDownload || 5;
+    if ($('sch-max')) $('sch-max').value = s.maxDownload || 10;
     if ($('rt-enabled')) $('rt-enabled').checked = !!rt.enabled;
     if ($('rt-autodl')) $('rt-autodl').checked = rt.autoDownload !== false;
     if ($('rt-mode')) $('rt-mode').value = rt.watchMode || 'native';
     if ($('rt-dl-mode')) $('rt-dl-mode').value = rt.downloadMode || 'most';
-    if ($('rt-max')) $('rt-max').value = rt.maxDownload || 5;
+    if ($('rt-max')) $('rt-max').value = rt.maxDownload || 10;
     toggleSchMode();
     rootChecklist($('sch-roots'), s.roots || (s.root ? [s.root] : []));
     rootChecklist($('rt-roots'), rt.roots || []);
@@ -140,7 +140,7 @@
     api('/api/config', { method: 'POST', body: { realtime: r } }).then(function () { $('rt-result').textContent = '✅ 已保存（' + new Date().toLocaleTimeString() + '）'; toast('实时设置已保存'); }).catch(function (e) { $('rt-result').textContent = '保存失败：' + e.message; });
   }
 
-  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillScheduleFromCfg(); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; if ($('scan-dl-mode')) $('scan-dl-mode').value = state.scanCfg.downloadMode || 'most'; if ($('scan-max')) $('scan-max').value = state.scanCfg.maxDownload || 5; } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
+  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillScheduleFromCfg(); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; if ($('scan-dl-mode')) $('scan-dl-mode').value = state.scanCfg.downloadMode || 'most'; if ($('scan-max')) $('scan-max').value = state.scanCfg.maxDownload || 10; } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
   function loadVersion() { var c = $('version-chip'); return api('/api/health').then(function (h) { state.version = h && h.version ? h.version : '未知'; if (c) { c.textContent = '当前版本：v' + state.version; c.className = 'chip version on'; } }).catch(function () { if (c) { c.textContent = '当前版本：未知'; c.className = 'chip version'; } }); }
   function renderRoots() {
     var el = $('roots'); if (!el) return;
@@ -186,7 +186,7 @@
     var auto = !!($('scan-autodl') && $('scan-autodl').checked);
     var mode = $('scan-dl-mode') ? $('scan-dl-mode').value : 'none';
     var max = $('scan-max') ? Number($('scan-max').value) || 5 : 5;
-    api('/api/scan/start', { method: 'POST', body: { path: p, onlyMissing: $('only-missing').checked, autoDownload: auto, downloadMode: mode === 'none' ? 'most' : mode, maxDownload: max } }).then(function () { $('scan-summary').textContent = '扫描中…'; startPolling(); }).catch(function (e) { toast('启动失败：' + e.message, true); });
+    api('/api/scan/start', { method: 'POST', body: { path: p, autoDownload: auto, downloadMode: mode === 'none' ? 'most' : mode, maxDownload: max } }).then(function () { $('scan-summary').textContent = '扫描中…'; startPolling(); }).catch(function (e) { toast('启动失败：' + e.message, true); });
   }
   function pageBar(elId, total, page, pageSize) {
     var el = $(elId); if (!el) return;
@@ -207,7 +207,7 @@
     }).catch(function () {});
   }
   function renderScan() {
-    var items = (state.scanItems || []).filter(function (v) { return !state.scanFilter || (v.name || '').toLowerCase().indexOf(state.scanFilter) !== -1; });
+    var items = (state.scanItems || []).filter(function (v) { return (!state.scanFilter || (v.name || '').toLowerCase().indexOf(state.scanFilter) !== -1) && (!state.onlyMissingFilter || !v.hasChinese); });
     var dir = state.scanDir === 'asc' ? 1 : -1;
     items.sort(function (a, b) {
       var x, y;
@@ -227,7 +227,9 @@
         '<td data-label="字幕状态"><button class="tagbtn" data-action="subtitle-list" data-idx="' + idx + '" title="查看字幕列表">' + sub + '</button>' + dl + '</td>' +
         '<td data-label="操作"><button class="primary sm" data-action="search-scan" data-idx="' + idx + '">搜索字幕</button></td></tr>';
     }).join('');
-    $('scan-table').innerHTML = '<table class="tbl"><thead><tr><th>影片名称</th><th>字幕状态</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    var nameCls = state.scanSort === 'name' ? (' sortable ' + state.scanDir) : ' sortable';
+    var statusCls = state.scanSort === 'status' ? (' sortable ' + state.scanDir) : ' sortable';
+    $('scan-table').innerHTML = '<table class="tbl"><thead><tr><th class="' + nameCls + '" data-action="scan-sort" data-sort="name">影片名称</th><th class="' + statusCls + '" data-action="scan-sort" data-sort="status">字幕状态</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
   function openSearchFor(v) {
     state.activeVideo = v;
@@ -240,8 +242,8 @@
     var av = state.activeVideo; if (!av) return;
     $('search-status').textContent = '搜索中…'; $('search-results').innerHTML = '';
     api('/api/search', { method: 'POST', body: { query: q, dir: av.dir, base: av.base } }).then(function (r) {
-      state.searchSnapshot = r.results || [];
-      state.searchPage = 1;
+      state.searchSnapshot = (r.results || []).slice().sort(function (a, b) { var x = String(a.name || a.sourceName || '').toLowerCase(); var y = String(b.name || b.sourceName || '').toLowerCase(); return (x < y ? -1 : x > y ? 1 : 0); });
+      state.searchSort = 'name'; state.searchDir = 'asc'; state.searchPage = 1;
       var parts = ['已搜索：' + (r.queries || []).join(' / ')];
       if (r.errors && r.errors.length) parts.push('部分失败：' + r.errors.length + ' 项');
       $('search-status').textContent = parts.join(' · '); renderResults(state.searchSnapshot);
@@ -368,7 +370,8 @@
     });
     if (!items.length) { $('history-table').innerHTML = '<div class="empty">还没有下载日志</div>'; if ($('hist-pager')) $('hist-pager').innerHTML = ''; return; }
     state.histPage = pageBar('hist-pager', items.length, state.histPage, 20) || state.histPage;
-    $('history-table').innerHTML = '<table class="tbl"><thead><tr><th>时间</th><th>影片</th><th>字幕文件</th><th>语言</th><th>来源</th></tr></thead><tbody>' + viewSlice(items, state.histPage, 20).map(function (h) {
+    function hcls(key) { return state.histSort === key ? (' sortable ' + state.histDir) : ' sortable'; }
+    $('history-table').innerHTML = '<table class="tbl"><thead><tr><th class="' + hcls('time') + '" data-action="hist-sort" data-sort="time">时间</th><th class="' + hcls('base') + '" data-action="hist-sort" data-sort="base">影片</th><th class="' + hcls('fileName') + '" data-action="hist-sort" data-sort="fileName">字幕文件</th><th>语言</th><th>来源</th></tr></thead><tbody>' + viewSlice(items, state.histPage, 20).map(function (h) {
         return '<tr><td data-label="时间">' + esc(new Date(h.time).toLocaleString()) + '</td><td data-label="影片">' + esc(h.base) + '<div class="muted small">' + esc(h.dir) + '</div></td><td data-label="字幕文件">' + esc(h.fileName) + (h.star ? ' <span class="tag star-tag">★</span>' : '') + '</td><td data-label="语言">' + esc(h.language || h.langTag || '') + '</td><td data-label="来源" class="small">' + esc(h.sourceName || '') + (h.auto ? ' <span class="tag q">定时</span>' : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
@@ -405,6 +408,8 @@
     else if (a === 'settings-tab') { var panel = t.getAttribute('data-panel'); each(document.querySelectorAll('.subtabs-settings button'), function (x) { if (x.getAttribute('data-panel') === panel) x.classList.add('active'); else x.classList.remove('active'); }); each(document.querySelectorAll('.settings-panel'), function (p) { if (p.id === 'settings-' + panel) p.classList.remove('hidden'); else p.classList.add('hidden'); }); }
     else if (a === 'rename') { doRename(t.getAttribute('data-file')); }
     else if (a === 'page-prev' || a === 'page-next') { var target = t.getAttribute('data-target'); var step = a === 'page-next' ? 1 : -1; if (target === 'scan-pager') { state.scanPage = Math.max(1, state.scanPage + step); renderScan(); } else if (target === 'hist-pager') { state.histPage = Math.max(1, state.histPage + step); renderHistory(); } else if (target === 'auto-pager') { state.autoPage = Math.max(1, (state.autoPage || 1) + step); renderAutoLog(); } else if (target === 'search-pager') { state.searchPage = Math.max(1, (state.searchPage || 1) + step); renderResults(state.searchSnapshot || []); } }
+    else if (a === 'scan-sort') { var sk = t.getAttribute('data-sort'); if (state.scanSort === sk) { state.scanDir = state.scanDir === 'asc' ? 'desc' : 'asc'; } else { state.scanSort = sk; state.scanDir = 'asc'; } state.scanPage = 1; renderScan(); }
+    else if (a === 'hist-sort') { var hk = t.getAttribute('data-sort'); if (state.histSort === hk) { state.histDir = state.histDir === 'asc' ? 'desc' : 'asc'; } else { state.histSort = hk; state.histDir = 'asc'; } state.histPage = 1; renderHistory(); }
   });
   document.addEventListener('contextmenu', function (ev) { var t = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null; if (t && (t.getAttribute('data-action') === 'copy-path' || t.getAttribute('data-action') === 'star')) ev.preventDefault(); });
   function each(list, fn) { for (var i = 0; i < list.length; i++) fn(list[i]); }
@@ -413,10 +418,7 @@
   $('btn-stop').addEventListener('click', stopScan);
   if ($('sch-mode')) $('sch-mode').addEventListener('change', toggleSchMode);
   if ($('scan-filter')) $('scan-filter').addEventListener('input', function () { state.scanFilter = this.value.trim().toLowerCase(); state.scanPage = 1; renderScan(); });
-  if ($('scan-sort')) $('scan-sort').addEventListener('change', function () { state.scanSort = this.value; state.scanPage = 1; renderScan(); });
-  if ($('scan-sortdir')) $('scan-sortdir').addEventListener('click', function () { state.scanDir = state.scanDir === 'asc' ? 'desc' : 'asc'; this.textContent = state.scanDir === 'asc' ? '↑ 升序' : '↓ 降序'; renderScan(); });
-  if ($('hist-sort')) $('hist-sort').addEventListener('change', function () { state.histSort = this.value; state.histPage = 1; renderHistory(); });
-  if ($('hist-sortdir')) $('hist-sortdir').addEventListener('click', function () { state.histDir = state.histDir === 'asc' ? 'desc' : 'asc'; this.textContent = state.histDir === 'asc' ? '↑ 升序' : '↓ 降序'; renderHistory(); });
+  if ($('only-missing')) $('only-missing').addEventListener('change', function () { state.onlyMissingFilter = !!this.checked; state.scanPage = 1; renderScan(); });
   if ($('btn-save-schedule')) $('btn-save-schedule').addEventListener('click', saveSchedule);
   if ($('btn-save-realtime')) $('btn-save-realtime').addEventListener('click', saveRealtime);
   $('px-type').addEventListener('change', function () { updateChip(readProxy()); });
