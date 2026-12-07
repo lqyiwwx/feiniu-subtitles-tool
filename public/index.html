@@ -38,7 +38,9 @@
     </div>
     <div class="card">
       <div class="card-title">影片列表</div>
+      <div class="row wrap" style="margin-bottom:8px"><input id="scan-filter" placeholder="筛选影片名" style="flex:1;min-width:160px"><select id="scan-sort"><option value="name">按影片名</option><option value="status">按字幕状态</option></select><button id="scan-sortdir" class="ghost" title="切换升降序">↑ 升序</button></div>
       <div id="scan-table"></div>
+      <div class="pager" id="scan-pager"></div>
     </div>
   </section>
 
@@ -77,9 +79,10 @@
 
     <div class="card">
       <div class="card-title">实时检测新增影片</div>
-      <p class="list-tip">每 20 秒检测一次目录下的新增影片，发现后按策略自动下载。与定时扫描独立开关。</p>
+      <p class="list-tip">性能模式实时监听文件系统变更（需系统原生目录）；兼容模式每 30 秒检查文件树（群晖/SMB/NFS/远程挂载适用）。与定时扫描独立开关。</p>
       <div class="form">
         <label class="check"><input type="checkbox" id="rt-enabled"> 启用实时检测</label>
+        <label>监控模式 <select id="rt-mode"><option value="native">性能模式 · 原生文件系统监听（响应及时，需系统原生目录）</option><option value="poll">兼容模式 · 每30秒检查文件树（群晖/SMB/NFS/远程挂载用此模式）</option></select></label>
         <label>自动下载策略 <select id="rt-dl-mode">
           <option value="all">下载全部字幕</option>
           <option value="most">下载量最多的字幕</option>
@@ -115,10 +118,12 @@
 
   <section id="view-history" class="view hidden">
     <div class="card">
-      <div class="row"><button id="btn-refresh-history" class="ghost">刷新</button><span class="muted">手动下载与定时下载记录</span></div>
+      <div class="row"><button id="btn-refresh-history" class="ghost">刷新</button><span class="muted">手动下载与定时下载记录</span><select id="hist-sort"><option value="time">按时间</option><option value="base">按影片</option><option value="fileName">按字幕文件</option></select><button id="hist-sortdir" class="ghost" title="切换升降序">↓ 降序</button></div>
       <div id="history-table"></div>
+      <div class="pager" id="hist-pager"></div>
       <div class="card-title" style="margin-top:18px">定时下载日志</div>
       <div id="autolog-table"></div>
+      <div class="pager" id="auto-pager"></div>
     </div>
   </section>
 </main>

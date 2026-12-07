@@ -65,6 +65,7 @@ input:focus,select:focus{border-color:var(--brand)}
 .form label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px;min-width:0}
 .form label.check{flex-direction:row;align-items:center}
 .empty{color:var(--muted);padding:18px 6px;text-align:center}
+.pager{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:10px}
 .list-tip{color:var(--muted);font-size:12px;margin-bottom:10px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;z-index:50}
 .modal-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(920px,100%);max-height:88vh;display:flex;flex-direction:column}

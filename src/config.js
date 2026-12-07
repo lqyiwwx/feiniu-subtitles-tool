@@ -10,7 +10,7 @@ const DEFAULTS = {
   request: { timeoutMs: 20000, retry: 2, minGapMs: 700 },
   devRoots: [],
   schedule: { enabled: false, mode: 'daily', time: '03:00', weekday: 1, monthday: 1, root: '', roots: [], autoDownload: false, downloadMode: 'most', maxDownload: 5 },
-  realtime: { enabled: false, roots: [], autoDownload: true, downloadMode: 'most', maxDownload: 5 },
+  realtime: { enabled: false, roots: [], watchMode: 'native', autoDownload: true, downloadMode: 'most', maxDownload: 5 },
   scan: { autoDownload: false, downloadMode: 'most' }
 };
 
@@ -46,7 +46,6 @@ export function saveConfig(patch) {
 }
 
 // 首次安装：把 wizard 里填的扫描目录（SCAN_PATH，分号分隔）写入 devRoots 并持久化。
-// 之后重启应用依然生效；用户仍可在面板里改。
 export function bootstrapScanRoots() {
   const raw = String(process.env.SCAN_PATH || '').trim();
   if (!raw) return;

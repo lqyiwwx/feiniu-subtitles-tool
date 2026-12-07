@@ -101,6 +101,7 @@ app.post('/api/config', function (req, res) {
   try {
     const cfg = saveConfig(req.body || {});
     resetLastFire();
+    if (typeof resetRtState === 'function') resetRtState();
     res.json({ ok: true, config: cfg });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -313,6 +314,7 @@ app.get('/api/subtitle/preview', function (req, res) {
 // ---------- scheduled scan + auto download ----------
 let autoRunning = false;
 const rtState = { known: null };
+function resetRtState() { rtState.known = null; }
 
 function rootList(s) {
   const cfg = loadConfig();
@@ -372,7 +374,8 @@ async function scheduledTask(s) {
   if (autoRunning) return;
   autoRunning = true;
   try {
-    const mode = arguments[2] === 'realtime' ? 'realtime' : 'scheduled';
+    const arg = arguments[2] || '';
+    const mode = arg.indexOf('realtime') === 0 ? 'realtime' : 'scheduled';
     const roots = mode === 'realtime' ? rootList(s) : [rootList(s)[0]].filter(Boolean);
     if (!roots.length) { appendAutoLog({ status: 'error', error: '无授权目录' }); return; }
     let result = null;
