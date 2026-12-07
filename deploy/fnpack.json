@@ -109,8 +109,8 @@
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.1.6/subtitlecat.fpk",
-              "sha256": "PLACEHOLDER_SHA_116",
-              "size": 0
+              "sha256": "bdfcbd894bc4ec7ae49e3eb9ca8b8a717157da22fea84ffae7c0a7955c6b4329",
+              "size": 3458890
             }
           },
           "changelog": "修复搜索结果分页按钮点击无响应与切换影片后页码未重置的问题。",
