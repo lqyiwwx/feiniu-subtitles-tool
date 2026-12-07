@@ -98,17 +98,39 @@ async function runJob() {
 app.get('/api/health', function (req, res) {
   res.json({ ok: true, app: 'subtitlecat', version: APP_VERSION, platform: process.platform, node: process.version, uptime: Math.round(process.uptime()) });
 });
-app.get('/api/takeover/status', async function (req, res) {
+app.get('/api/takeover/status', function (req, res) {
   const cfg = loadConfig();
   const flags = cfg.takeover || { enabled: true, search: true, download: true };
-  const bridgeScript = path.join(__dirname, 'trim-bridge.js');
-  let bridge = null, error = '';
-  try {
-    const { stdout } = await execFileAsync(process.execPath, [bridgeScript, '--status'], { timeout: 8000 });
-    bridge = JSON.parse(stdout);
-  } catch (e) { error = (e.stderr || e.message || '').toString().slice(0, 400); }
-  res.json({ ok: true, flags: flags, bridge: bridge, error: error,
-    hint: !bridge ? '接管进程未运行或状态读取失败' : (!bridge.takeoverActive ? (bridge.lastError || '尚未接管，等待飞牛影视后端 socket') : '') });
+  const dataDir = process.env.SC_DATA_DIR || process.env.TRIM_PKGVAR || path.join(__dirname, '..', 'data');
+  const listen = process.env.TRIM_MEDIA_SOCKET || ['/var/run/trim_media.sock', '/var/run/mediasrv.socket', '/run/trim_media.sock'].find(function (p) { try { return fs.existsSync(p); } catch (e) { return false; } }) || '/var/run/trim_media.sock';
+  const upstream = process.env.TRIM_MEDIA_SOCKET_UPSTREAM || (listen.replace(/\/[^/]*$/, '') + '/trim_media_upstream.sock');
+  const listenExists = fs.existsSync(listen);
+  const upstreamExists = fs.existsSync(upstream);
+  let lastMedia = null, subtitleCount = 0, logTail = '';
+  try { lastMedia = JSON.parse(fs.readFileSync(path.join(dataDir, 'last-media.json'), 'utf8')); } catch (e) {}
+  try { subtitleCount = Object.keys(JSON.parse(fs.readFileSync(path.join(dataDir, 'subtitle-index.json'), 'utf8')) || {}).length; } catch (e) {}
+  try { logTail = fs.readFileSync(path.join(dataDir, 'trim-bridge.log'), 'utf8').split('\n').slice(-20).join('\n'); } catch (e) {}
+  let pid = 0, pidAlive = false;
+  try { pid = parseInt(fs.readFileSync(path.join(dataDir, 'trim-bridge.pid'), 'utf8').trim(), 10); if (pid) { process.kill(pid, 0); pidAlive = true; } } catch (e) {}
+  const staticCands = ['/usr/local/apps/@appcenter/trim.media/static', '/usr/local/apps/trim.media/static'];
+  for (let i = 1; i <= 9; i++) { staticCands.push('/vol' + i + '/@appcenter/trim.media/static'); staticCands.push('/vol' + i + '/@appstore/trim.media/static'); staticCands.push('/vol' + i + '/@apps/trim.media/static'); staticCands.push('/vol' + i + '/trim.media/static'); }
+  if (process.env.TRIM_MEDIA_STATIC) staticCands.unshift(process.env.TRIM_MEDIA_STATIC);
+  let staticDir = null;
+  for (const c of staticCands) { try { if (fs.existsSync(path.join(c, 'index.html'))) { staticDir = c; break; } } catch (e) {} }
+  let injected = false;
+  if (staticDir) { try { injected = fs.readFileSync(path.join(staticDir, 'index.html'), 'utf8').indexOf('trim-inject.js') !== -1; } catch (e) {} }
+  // 真实判据：官方 socket 已被改名到 upstream（明确接管中），或 bridge 处理过 stream（lastMedia 有路径）
+  const active = !!(upstreamExists || (lastMedia && lastMedia.path));
+  let hint = '';
+  if (!flags.enabled) hint = '接管开关已关闭';
+  else if (active) hint = '接管已生效：桥正在转发影视请求并注入字幕';
+  else if (!pidAlive) hint = '接管进程未运行，请重启应用';
+  else if (!listenExists) hint = '未找到影视后端 socket，请确认飞牛影视已启动';
+  else hint = 'socket 存在但尚未换名接管，查看下方日志';
+  res.json({ ok: true, flags: flags, active: active,
+    listen: listen, listenExists: listenExists, upstream: upstream, upstreamExists: upstreamExists,
+    pid: pid, pidAlive: pidAlive, lastMedia: lastMedia, subtitleCount: subtitleCount,
+    staticDir: staticDir, injected: injected, logTail: logTail, hint: hint });
 });
 app.get('/api/config', function (req, res) { res.json(loadConfig()); });
 app.post('/api/config', function (req, res) {
