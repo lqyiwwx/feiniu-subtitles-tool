@@ -345,6 +345,17 @@ function handleBridge(req, res, u) {
 
 function handleRequest(req, res) {
   const u = req.url || '/';
+  // 注入脚本由桥自己提供，避免转发给官方后端导致 404
+  if (/^\/v\/static\/trim-inject\.js(?:\?|$)/.test(u)) {
+    const src = scriptSource();
+    if (!src) { res.writeHead(404); res.end(); return; }
+    try {
+      const body = fs.readFileSync(src);
+      res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+      res.end(body);
+    } catch (e) { res.writeHead(404); res.end(); }
+    return;
+  }
   if (isBridgePath(u)) return handleBridge(req, res, u);
   if (isDownloadUrl(u)) {
     const guid = downloadGuid(u);
