@@ -105,6 +105,17 @@
           "changelog": "修复飞牛影视字幕接管：安装包改用 root 权限运行，trim-bridge 可正常接管 /var/run/trim_media.sock；权限不足时改为每 30 秒重试一次，不再刷屏。",
           "updated_at": "2026-12-07T14:05:00+08:00"
         },
+        "1.3.4": {
+          "changelog": "左下角改为可点击的浮动字幕按钮（不再依赖挂钩官方字幕按钮）；桥返回脚本时动态注入真实版本号，角标显示实际运行版本。",
+          "updated_at": "2026-12-07T23:10:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.4/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_134",
+              "size": 0
+            }
+          }
+        },
         "1.3.3": {
           "changelog": "修复心跳上报路径（appApi 走 /app/heartbeat 桥不认，改为直发 /heartbeat 并兼容两种路径）；搜索失败也上报心跳；左下角显示真实桥版本便于确认脚本新旧。",
           "updated_at": "2026-12-07T23:05:00+08:00",

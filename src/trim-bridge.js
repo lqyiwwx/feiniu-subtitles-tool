@@ -350,9 +350,12 @@ function handleRequest(req, res) {
     const src = scriptSource();
     if (!src) { res.writeHead(404); res.end(); return; }
     try {
-      const body = fs.readFileSync(src);
-      res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
-      res.end(body);
+      let body = fs.readFileSync(src, 'utf8');
+      // 动态注入真实版本：左下角角标即桥实际运行版本，无法造假，便于确认脚本新旧
+      body = body.replace(/var V='[0-9.]+'/, "var V='" + APP_VERSION + "'");
+      const outBuf = Buffer.from(body);
+      res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'content-length': outBuf.length, 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+      res.end(outBuf);
     } catch (e) { res.writeHead(404); res.end(); }
     return;
   }
