@@ -56,6 +56,13 @@ jobs:
       - name: 前端初始化回归守卫
         run: node scripts/selftest-app-init.mjs
 
+      - name: 接管链路行为守卫
+        run: |
+          node scripts/selftest-bridge-behavior.mjs
+          node scripts/selftest-heartbeat-path.mjs
+          node scripts/selftest-pick-chinese.mjs
+          node scripts/selftest-inject-serve.mjs
+
       - name: 校验产物
         run: |
           set -euo pipefail

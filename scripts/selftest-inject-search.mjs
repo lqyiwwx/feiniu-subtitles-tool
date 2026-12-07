@@ -45,9 +45,10 @@ async function main() {
   const intervals = [];
   const subtitleBtn = mk('button'); subtitleBtn.textContent = '字幕';
   const doc = { readyState: 'complete', _byId: {}, getElementById(id) { return this._byId[id] || null; }, createElement: mk, querySelector() { return null; }, querySelectorAll(sel) { return /button|span|a/.test(sel) ? [subtitleBtn] : []; }, addEventListener() {}, head: mk('head'), body: mk('body') };
-  const logs = [], fetchCalls = [], searchResponses = [];
+  const logs = [], fetchCalls = [], searchResponses = [], heartbeats = [];
   function fakeFetch(url, opts) {
     const s = String(url); fetchCalls.push(s);
+    if (s.indexOf('/heartbeat') !== -1) { heartbeats.push(opts && opts.body ? JSON.parse(opts.body) : {}); return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{}') }); }
     if (s.indexOf('/status') !== -1) return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ takeover: { enabled: true, search: true, download: true } })) });
     if (s.indexOf('/last') !== -1) return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ ok: true, media: { path: '/vol1/影视/VAGU-236-破解-C.mp4', dir: '/vol1/影视', base: 'VAGU-236-破解-C', name: 'VAGU-236-破解-C.mp4', at: new Date().toISOString() } })) });
     if (s.indexOf('/app/api/search') !== -1) {
@@ -76,6 +77,10 @@ async function main() {
     ok('渲染出字幕结果条目', items.length > 0, 'items=' + items.length);
     ok('结果文案非「无结果」', !(list.children || []).some(c => (c.textContent || '').includes('无结果')));
   }
+  ok('boot 阶段心跳', heartbeats.some(h => h.phase === 'boot'), JSON.stringify(heartbeats.map(h => h.phase)));
+  ok('hooked 阶段心跳', heartbeats.some(h => h.phase === 'hooked'));
+  ok('search 阶段心跳', heartbeats.some(h => h.phase === 'search' && h.count > 0), JSON.stringify(heartbeats.filter(h => h.phase === 'search')));
+  console.log('HEARTBEATS', JSON.stringify(heartbeats));
   console.log('SEARCH BODY:', logs.find(l => l.startsWith('SEARCH_BODY')) || 'none');
   console.log('SEARCH RESP:', searchResponses[0] ? searchResponses[0].slice(0, 400) : 'none');
   console.log('PASS=' + pass + ' FAIL=' + fail);
