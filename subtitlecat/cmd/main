@@ -15,18 +15,16 @@ log_msg() {
 }
 
 find_node() {
+    # fnOS 系统运行时：manifest 中 install_dep_apps=nodejs_v24 保证依赖已由系统安装
+    export PATH="/var/apps/nodejs_v24/target/bin:${PATH}"
     local c
-    # 1) bundled runtime shipped with the package
-    c="${APP_DIR}/runtime/bin/node"
-    if [ -x "$c" ]; then echo "$c"; return 0; fi
-    # 2) system node on PATH
     c="$(command -v node 2>/dev/null)"
     if [ -n "$c" ]; then echo "$c"; return 0; fi
-    # 3) common fnOS dependency locations
+    # 兜底：常见 fnOS 运行时路径与系统路径
     for c in \
+        /var/apps/nodejs_v24/target/bin/node \
         /var/apps/nodejs_v22/target/bin/node \
-        /var/apps/nodejs_v22/target/usr/bin/node \
-        /var/apps/nodejs_v20/target/bin/node \
+        /var/apps/nodejs_v26/target/bin/node \
         /usr/local/bin/node /usr/bin/node ; do
         if [ -x "$c" ]; then echo "$c"; return 0; fi
     done
@@ -60,7 +58,7 @@ start_process() {
     fi
     mkdir -p "${TRIM_PKGVAR}" 2>/dev/null
     local NODE_BIN
-    NODE_BIN="$(find_node)" || { log_msg "node not found"; return 1; }
+    NODE_BIN="$(find_node)" || { log_msg "node not found; 请确认已安装 nodejs_v24 运行时依赖"; return 1; }
     log_msg "Starting subtitlecat: $NODE_BIN (port $PORT, app $APP_DIR)"
     cd "$APP_DIR" || { log_msg "app dir missing: $APP_DIR"; return 1; }
     nohup "$NODE_BIN" src/server.js >> "${LOG_FILE}" 2>&1 &

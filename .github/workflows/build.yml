@@ -47,9 +47,6 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
         run: node scripts/sync-version.mjs "$VERSION"
 
-      - name: 下载内置 Linux Node 运行时
-        run: node scripts/fetch-node.mjs
-
       - name: 下载 fnpack 打包工具
         run: node scripts/fetch-fnpack.mjs
 

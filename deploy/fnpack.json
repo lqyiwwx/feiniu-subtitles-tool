@@ -10,8 +10,13 @@
     "subtitlecat": {
       "display_name": "让尘字幕助手",
       "desc": "飞牛 fnOS 中文字幕管家：搜索番号、自动下载简体中文外挂字幕、缺字幕扫描、代理，并可在影视原位置接管字幕搜索与下载。",
-      "platform": ["x86"],
-      "categories": ["系统工具", "影音娱乐"],
+      "platform": [
+        "x86"
+      ],
+      "categories": [
+        "系统工具",
+        "影音娱乐"
+      ],
       "icon_url": "https://cdn.jsdelivr.net/gh/lqyiwwx/feiniu-subtitles-tool@main/subtitlecat/app/ui/images/icon_256.png",
       "maintainer": "刘让尘",
       "maintainer_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool",
@@ -64,6 +69,17 @@
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.3/subtitlecat.fpk",
               "sha256": "c976bb5206d95e87237b69aa01956112a1cd905607249887d243a421b9f22abe",
               "size": 46768672
+            }
+          }
+        },
+        "1.0.7": {
+          "changelog": "改用飞牛系统自带 Node 24 LTS 运行时（install_dep_apps=nodejs_v24），移除内置 Node，安装包从约 45MB 缩至约 3.4MB。",
+          "updated_at": "2026-12-07T13:15:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.7/subtitlecat.fpk",
+              "sha256": "96e67f8cf47d7016cb1d70e7848942726c77834f5b5cd94600588a18b4dc4747",
+              "size": 3446091
             }
           }
         }

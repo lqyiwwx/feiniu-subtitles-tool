@@ -28,13 +28,7 @@ if (existsSync(resolve(root, 'package-lock.json'))) {
 const nm = resolve(root, 'node_modules');
 if (existsSync(nm)) cpSync(nm, resolve(serverDir, 'node_modules'), { recursive: true });
 
-const runtime = resolve(root, 'vendor', 'node-linux-x64');
-if (existsSync(runtime)) {
-  console.log('==> bundling node runtime (linux-x64)');
-  cpSync(runtime, resolve(serverDir, 'runtime'), { recursive: true });
-} else {
-  console.warn('[warn] vendor/node-linux-x64 missing, app will rely on system node');
-}
+console.log('==> using fnOS system Node runtime (manifest install_dep_apps=nodejs_v24); no runtime bundled');
 
 function which(cmd) {
   try {

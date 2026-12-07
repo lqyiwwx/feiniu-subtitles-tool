@@ -25,7 +25,7 @@
 
 ## 快速开始
 
-1. **安装**：应用中心 → 手动安装 → 选择 `subtitlecat.fpk`（或从 Releases 下载最新版）。
+1. **安装**：应用中心 → 手动安装 → 选择 `subtitlecat.fpk`（或从 Releases 下载最新版）；安装时系统会依据 manifest 自动安装依赖 `nodejs_v24:trim.media`（Node 24 LTS 运行时 + 飞牛影视）。
 2. **授权目录**：应用中心 → 让尘字幕助手 → 设置 → **授权目录** → 添加影片根目录（可多个）。
 3. **打开应用**：桌面图标启动，默认端口 `8797`，浏览器访问 `http://<NAS-IP>:8797`。
 4. **扫描**：选中已授权目录 → 点「开始收集此目录」，得到影片与字幕状态列表。
@@ -79,19 +79,18 @@ subtitlecat-fnos/
     subtitlecat.js       SubtitleCat 搜索 / 详情 / 下载解析
   public/                前端（index.html / style.css / app.js）
   scripts/build-fpk.mjs  组装 app/server 并调用 fnpack 打包
-  scripts/fetch-node.mjs 下载内置 Linux x64 Node 运行时
+  scripts/fetch-fnpack.mjs 下载 Linux 版 fnpack 打包工具
   subtitlecat/           fnOS 应用骨架（manifest / cmd / config / ui）
 ~~~
 
-构建时 `app/server` 由脚本生成，包含 `src`、`public`、`node_modules` 与内置 Node，运行不依赖系统 Node。
+从 v1.0.7 起，安装包不再内置 Node 运行时：`manifest` 声明 `install_dep_apps=nodejs_v24:trim.media`，由飞牛系统安装 Node 24 LTS 运行时；`cmd/main` 启动前 `export PATH=/var/apps/nodejs_v24/target/bin:$PATH`。包体从约 45MB 降到约 3.4MB，与其他 Node 飞牛应用（如 FnSmartZIP）机制一致。
 
 ## 开发与构建
 
 ~~~bash
 npm install --omit=dev
-node scripts/fetch-node.mjs     # 首次构建前，拉取内置 Linux Node 运行时
 node scripts/fetch-fnpack.mjs   # Linux/macOS 下载打包工具；本地 CI 自动完成
-npm start                       # 本地开发，默认 http://127.0.0.1:8797
+npm start                       # 本地开发（需本机 Node 18+），默认 http://127.0.0.1:8797
 npm run build                   # 生成 subtitlecat/subtitlecat.fpk
 ~~~
 
@@ -101,16 +100,16 @@ npm run build 会优先使用 `FNPACK` 环境变量，其次是 PATH 中的 `fnp
 
 已内置 `.github/workflows/build.yml`，GitHub Actions 在 Ubuntu 上自行编译，无需上传本地 fnpack.exe：
 
-- 触发方式：推送 `v*` 标签（例如 `v1.0.5`），或在 Actions 页面手动运行「构建 fnOS 安装包」并填写版本号；留空则使用 `package.json` 中的版本；
-- 流程：安装 Node 22 → `npm install --omit=dev` → `scripts/sync-version.mjs` 按版本同步 package.json / manifest / fnpack.json → `scripts/fetch-node.mjs` 下载内置 Linux Node → `scripts/fetch-fnpack.mjs` 从 fnnas-apps/fnpack 下载 Linux 版 fnpack → `npm run build` 打包；
+- 触发方式：推送 `v*` 标签（例如 `v1.0.7`），或在 Actions 页面手动运行「构建 fnOS 安装包」并填写版本号；留空则使用 `package.json` 中的版本；
+- 流程：安装 Node 22 → `npm install --omit=dev` → `scripts/sync-version.mjs` 按版本同步 package.json / manifest / fnpack.json → `scripts/fetch-fnpack.mjs` 从 fnnas-apps/fnpack 下载 Linux 版 fnpack → `npm run build` 打包；
 - 产物：自动创建/更新对应 `v<版本>` Release，上传 `subtitlecat.fpk` 与 `subtitlecat.fpk.sha256`，并写入大小与源码提交信息；
 - 本地 Windows 不受影响：仍可用 `set FNPACK=D:\lrc\tmp\uploads\fnpack.exe` 指定本地打包工具。
 
 发布新版本示例：
 
 ~~~bash
-git tag v1.0.5
-git push origin v1.0.5
+git tag v1.0.7
+git push origin v1.0.7
 ~~~
 
 开发时可用 `SC_DATA_DIR`、`SC_CONFIG_DIR` 指定数据与配置目录；`PORT` 指定端口。
@@ -134,7 +133,7 @@ git push origin v1.0.5
 
 ## 在 FnDepot 在线安装 / 更新（国内可用源）
 
-FnDepot 官方文档支持两种源地址：**JSON 直链** 与 GitHub 仓库地址。国内网络下 `github.com` / `raw.githubusercontent.com` 常连不上，请优先使用以下国内可达的 **JSON 直链**（实测返回完整 V2 源，含 1.0.3/1.0.4/1.0.5）：
+FnDepot 官方文档支持两种源地址：**JSON 直链** 与 GitHub 仓库地址。国内网络下 `github.com` / `raw.githubusercontent.com` 常连不上，请优先使用以下国内可达的 **JSON 直链**（实测返回完整 V2 源，含 1.0.3～1.0.7）：
 
 ~~~
 https://gh-proxy.com/https://raw.githubusercontent.com/lqyiwwx/feiniu-subtitles-tool/main/fnpack.json
@@ -162,7 +161,7 @@ v1.0.4 在 v1.0.3 的“提前写同名外挂字幕”基础上，增加可逆�
 使用前提：
 
 - 应用需以 root 权限安装/运行，才能接管影视的 Unix Socket 与写入前端静态文件；普通 package 权限只会启用 v1.0.3 的“同目录外挂字幕”接管方式。
-- manifest 已声明 install_dep_apps = trim.media，请先确保飞牛影视已安装，再安装本应用。
+- manifest 已声明 install_dep_apps = nodejs_v24:trim.media，请先确保飞牛影视已安装，再安装本应用。
 - 接管层会自动备份影视 index.html（index.html.trim-orig），卸载或执行 node src/trim-bridge.js --remove 可完整还原，影视行为恢复原样。
 
 工作方式：
