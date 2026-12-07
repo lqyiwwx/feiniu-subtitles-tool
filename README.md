@@ -101,7 +101,7 @@ npm run build 会优先使用 `FNPACK` 环境变量，其次是 PATH 中的 `fnp
 已内置 `.github/workflows/build.yml`，GitHub Actions 在 Ubuntu 上自行编译，无需上传本地 fnpack.exe：
 
 - 触发方式：推送 `v*` 标签（例如 `v1.0.7`），或在 Actions 页面手动运行「构建 fnOS 安装包」并填写版本号；留空则使用 `package.json` 中的版本；
-- 流程：安装 Node 22 → `npm install --omit=dev` → `scripts/sync-version.mjs` 按版本同步 package.json / manifest / fnpack.json → `scripts/fetch-fnpack.mjs` 从 fnnas-apps/fnpack 下载 Linux 版 fnpack → `npm run build` 打包；
+- 流程：安装 Node 24 → `npm install --omit=dev` → `scripts/sync-version.mjs` 按版本同步 package.json / manifest / fnpack.json → `scripts/fetch-fnpack.mjs` 从 fnnas-apps/fnpack 下载 Linux 版 fnpack → `npm run build` 打包；
 - 产物：自动创建/更新对应 `v<版本>` Release，上传 `subtitlecat.fpk` 与 `subtitlecat.fpk.sha256`，并写入大小与源码提交信息；
 - 本地 Windows 不受影响：仍可用 `set FNPACK=D:\lrc\tmp\uploads\fnpack.exe` 指定本地打包工具。
 
