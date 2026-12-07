@@ -105,6 +105,17 @@
           "changelog": "修复飞牛影视字幕接管：安装包改用 root 权限运行，trim-bridge 可正常接管 /var/run/trim_media.sock；权限不足时改为每 30 秒重试一次，不再刷屏。",
           "updated_at": "2026-12-07T14:05:00+08:00"
         },
+        "1.2.1": {
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.1/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_121",
+              "size": 0
+            }
+          },
+          "changelog": "兼容旧配置：历史保存的下载上限 5 自动按新默认 10 处理，避免升级后仍只下载 5 个；表头排序、筛选与搜索升序保持不变。",
+          "updated_at": "2026-12-07T18:05:00+08:00"
+        },
         "1.2.0": {
           "packages": {
             "x86": {
