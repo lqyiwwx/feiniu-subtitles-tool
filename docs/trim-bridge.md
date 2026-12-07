@@ -4,7 +4,7 @@
 
 ## 原理
 
-1. root 启动 src/trim-bridge.js --run。
+1. root 启动 src/trim-bridge.js --run（安装包 privilege 已声明 run-as=root；普通 package 权限会在 rename /var/run/trim_media.sock 时 EACCES，此时桥只记录一次错误并每 30 秒重试，不影响 Web 服务）。
 2. 原子接管 /var/run/trim_media.sock：原 socket 改名 /var/run/trim_media_upstream.sock，自己监听原 socket 并全量 HTTP 透传。
 3. 只拦 /v/api/v1/stream 响应：注入同目录 .srt/.ass/.vtt 为外挂字幕流（extra_file=1），播放器据此去 /v/api/v1/subtitle/dl/<guid> 取内容。
 4. sc: 前缀 guid 由桥服务从本地索引返回字幕文本，其余请求透传官方。

@@ -1,6 +1,6 @@
 {
   "name": "subtitlecat-fnos",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "private": true,
   "description": "让尘字幕助手 - 飞牛 fnOS 原生中文字幕搜索与自动下载",
   "type": "module",

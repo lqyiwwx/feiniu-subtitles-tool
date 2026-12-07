@@ -160,7 +160,7 @@ v1.0.4 在 v1.0.3 的“提前写同名外挂字幕”基础上，增加可逆�
 
 使用前提：
 
-- 应用需以 root 权限安装/运行，才能接管影视的 Unix Socket 与写入前端静态文件；普通 package 权限只会启用 v1.0.3 的“同目录外挂字幕”接管方式。
+- 应用需以 root 权限安装/运行，才能接管影视的 Unix Socket 与写入前端静态文件；安装包 privilege 已声明 run-as=root。普通 package 权限只会启用 v1.0.3 的“同目录外挂字幕”接管方式，且桥每 30 秒才记录一次权限错误，不会持续刷屏。
 - manifest 已声明 install_dep_apps = nodejs_v24:trim.media，请先确保飞牛影视已安装，再安装本应用。
 - 接管层会自动备份影视 index.html（index.html.trim-orig），卸载或执行 node src/trim-bridge.js --remove 可完整还原，影视行为恢复原样。
 

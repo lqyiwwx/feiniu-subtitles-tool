@@ -27,6 +27,8 @@ let listenerIno = 0;
 let socketMeta = { mode: 0o660, uid: 0, gid: 0 };
 let subtitleIndex = new Map();
 let lastMedia = null;
+let lastTakeoverError = '';
+let takeoverRetryAt = 0;
 
 function ensureDir(p) { try { fs.mkdirSync(p, { recursive: true }); } catch (e) {} }
 function log() {
@@ -348,16 +350,27 @@ function readSocketMeta() {
 }
 function ensureListener() {
   if (currentSocketIsOurs()) return;
+  if (takeoverRetryAt && Date.now() < takeoverRetryAt) return;
+  takeoverRetryAt = 0;
   if (fs.existsSync(LISTEN)) {
     try {
       readSocketMeta();
       if (fs.existsSync(UPSTREAM)) fs.unlinkSync(UPSTREAM);
       fs.renameSync(LISTEN, UPSTREAM);
       log('takeover: renamed existing socket to ' + UPSTREAM);
-    } catch (e) { log('takeover rename failed', e.message); }
+      lastTakeoverError = '';
+    } catch (e) {
+      const key = (e.code || '') + ':' + e.message;
+      if (key !== lastTakeoverError) { log('takeover rename failed (retrying every 30s)', e.message); lastTakeoverError = key; }
+      takeoverRetryAt = Date.now() + 30000;
+    }
   }
   if (server) { try { server.close(); } catch (e) {} server = null; listenerIno = 0; }
-  if (!fs.existsSync(UPSTREAM)) { log('waiting for trim-media socket at ' + UPSTREAM); return; }
+  if (!fs.existsSync(UPSTREAM)) {
+    const w = 'waiting:' + UPSTREAM;
+    if (lastTakeoverError !== w) { log('waiting for trim-media socket at ' + UPSTREAM); lastTakeoverError = w; }
+    return;
+  }
   const s = http.createServer(handleRequest);
   s.on('upgrade', handleUpgrade);
   s.on('clientError', function (err, sock) { try { sock.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch (e) {} });

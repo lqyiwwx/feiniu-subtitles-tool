@@ -23,7 +23,7 @@
       "distributor": "刘让尘",
       "distributor_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool",
       "bug_report_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool/issues",
-      "run_as": "package",
+      "run_as": "root",
       "install_type": "",
       "is_docker": false,
       "service_port": "8797",
@@ -93,6 +93,15 @@
               "size": 46768672
             }
           }
+        },
+        "1.0.9": {
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.9/subtitlecat.fpk"
+            }
+          },
+          "changelog": "修复飞牛影视字幕接管：安装包改用 root 权限运行，trim-bridge 可正常接管 /var/run/trim_media.sock；权限不足时改为每 30 秒重试一次，不再刷屏。",
+          "updated_at": "2026-12-07T14:05:00+08:00"
         }
       }
     }
