@@ -141,7 +141,9 @@
   }
 
   function updateScanMaxVisibility() { var sel = $('scan-dl-mode'), lab = $('scan-max-label'); if (!sel || !lab) return; if (sel.value === 'all') lab.classList.remove('hidden'); else lab.classList.add('hidden'); }
-  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillScheduleFromCfg(); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; if ($('scan-dl-mode')) { $('scan-dl-mode').value = state.scanCfg.downloadMode || 'none'; updateScanMaxVisibility(); } if ($('scan-max')) $('scan-max').value = Number(state.scanCfg.maxDownload || 10) === 5 ? 10 : Number(state.scanCfg.maxDownload || 10); } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
+  function fillTakeoverFromCfg() { var t = (state.cfgCache || {}).takeover || {}; if ($('tk-enabled')) $('tk-enabled').checked = t.enabled !== false; if ($('tk-search')) $('tk-search').checked = t.search !== false; if ($('tk-download')) $('tk-download').checked = t.download !== false; }
+  function saveTakeover() { var t = { enabled: $('tk-enabled').checked, search: $('tk-search').checked, download: $('tk-download').checked }; api('/api/config', { method: 'POST', body: { takeover: t } }).then(function () { $('tk-result').textContent = '✅ 已保存（' + new Date().toLocaleTimeString() + '）'; toast('接管设置已保存'); }).catch(function (e) { $('tk-result').textContent = '保存失败：' + e.message; }); }
+  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillScheduleFromCfg(); fillTakeoverFromCfg(); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; if ($('scan-dl-mode')) { $('scan-dl-mode').value = state.scanCfg.downloadMode || 'none'; updateScanMaxVisibility(); } if ($('scan-max')) $('scan-max').value = Number(state.scanCfg.maxDownload || 10) === 5 ? 10 : Number(state.scanCfg.maxDownload || 10); } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
   function loadVersion() { var c = $('version-chip'); return api('/api/health').then(function (h) { state.version = h && h.version ? h.version : '未知'; if (c) { c.textContent = '当前版本：v' + state.version; c.className = 'chip version on'; } }).catch(function () { if (c) { c.textContent = '当前版本：未知'; c.className = 'chip version'; } }); }
   function renderRoots() {
     var el = $('roots'); if (!el) return;
@@ -423,6 +425,7 @@
   if ($('only-missing')) $('only-missing').addEventListener('change', function () { state.onlyMissingFilter = !!this.checked; state.scanPage = 1; renderScan(); });
   if ($('btn-save-schedule')) $('btn-save-schedule').addEventListener('click', saveSchedule);
   if ($('btn-save-realtime')) $('btn-save-realtime').addEventListener('click', saveRealtime);
+  if ($('btn-save-takeover')) $('btn-save-takeover').addEventListener('click', saveTakeover);
   $('px-type').addEventListener('change', function () { updateChip(readProxy()); });
   $('btn-save-proxy').addEventListener('click', saveProxy);
   $('btn-test-proxy').addEventListener('click', testProxy);

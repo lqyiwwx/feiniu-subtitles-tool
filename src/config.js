@@ -11,7 +11,8 @@ const DEFAULTS = {
   devRoots: [],
   schedule: { enabled: false, mode: 'daily', time: '03:00', weekday: 1, monthday: 1, root: '', roots: [], autoDownload: false, downloadMode: 'most', maxDownload: 10 },
   realtime: { enabled: false, roots: [], watchMode: 'native', autoDownload: true, downloadMode: 'most', maxDownload: 10 },
-  scan: { autoDownload: false, downloadMode: 'most', maxDownload: 10 }
+  scan: { autoDownload: false, downloadMode: 'most', maxDownload: 10 },
+  takeover: { enabled: true, search: true, download: true }
 };
 
 function deepMerge(base, over) {

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { loadConfig } from './config.js';
 import { baseOf, extOf, isSubtitle, detectSubtitleLang } from './naming.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -19,6 +20,8 @@ const APP_VERSION = (function () {
   catch (e) { return '1.0.4'; }
 })();
 const BRIDGE_PREFIX = '/v/__subtitlecat';
+function takeoverFlags() { try { var c = loadConfig() || {}, t = c.takeover || {}; return { enabled: t.enabled !== false, search: t.search !== false, download: t.download !== false }; } catch (e) { return { enabled: true, search: true, download: true }; } }
+function takeoverEnabled() { return takeoverFlags().enabled; }
 const SUB_PREFIX = 'sc:';
 const TEXT_SUB_RE = /\.(srt|ass|ssa|vtt|smi|sbv|ttml)$/i;
 
@@ -307,7 +310,8 @@ function handleBridge(req, res, u) {
   if (pathOnly === '/status' || pathOnly === '/health') {
     return sendJson(res, 200, {
       ok: true, version: APP_VERSION, listen: LISTEN, upstream: UPSTREAM,
-      listening: !!(server && server.listening), lastMedia: lastMedia, subtitles: subtitleIndex.size
+      listening: !!(server && server.listening), lastMedia: lastMedia, subtitles: subtitleIndex.size,
+      takeoverEnabled: takeoverEnabled(), takeover: takeoverFlags()
     });
   }
   if (pathOnly === '/app' || pathOnly.indexOf('/app/') === 0) return proxyApp(req, res, p);
@@ -349,6 +353,7 @@ function readSocketMeta() {
   } catch (e) {}
 }
 function ensureListener() {
+  if (!takeoverEnabled()) { stopListener(); return; }
   if (currentSocketIsOurs()) return;
   if (takeoverRetryAt && Date.now() < takeoverRetryAt) return;
   takeoverRetryAt = 0;
@@ -430,6 +435,7 @@ function scriptSource() {
   return null;
 }
 function ensureFrontendInjection() {
+  if (!takeoverEnabled()) { removeFrontendInjection(); return false; }
   const staticDir = findMediaStatic();
   if (!staticDir) return false;
   const src = scriptSource();
@@ -478,7 +484,8 @@ function printStatus() {
     listen: LISTEN, upstream: UPSTREAM,
     upstreamExists: fs.existsSync(UPSTREAM), listenExists: fs.existsSync(LISTEN),
     running: !!(server && server.listening), lastMedia: lastMedia,
-    mediaStatic: staticDir, injected: injected, subtitles: subtitleIndex.size
+    mediaStatic: staticDir, injected: injected, subtitles: subtitleIndex.size,
+    takeoverEnabled: takeoverEnabled()
   }, null, 2));
 }
 
@@ -501,7 +508,7 @@ if (cmd === '--run' || cmd === '--supervise') {
   ensureFrontendInjection();
   ensureListener();
   setInterval(ensureListener, 2000);
-  setInterval(ensureFrontendInjection, 60000);
+  setInterval(ensureFrontendInjection, 5000);
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
   process.on('uncaughtException', function (e) { log('uncaught', e && e.stack || e); });
