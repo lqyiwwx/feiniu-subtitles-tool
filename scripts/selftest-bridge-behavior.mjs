@@ -156,5 +156,27 @@ console.log('CONSTS', JSON.stringify({ APP_VERSION: C.APP_VERSION, HEARTBEAT_FIL
   }
 }
 
+
+// ---- 场景6：前端注入 hash 随脚本内容变化而更新 ----
+{
+  // 准备影视静态目录和源脚本
+  const staticDir = '/usr/local/apps/@appcenter/trim.media/static';
+  mem.set(staticDir + '/index.html', { data: '<html><head></head><body>media</body></html>' });
+  mem.set('/app/server/public/trim-inject.js', { data: "// v1 content\nvar V='1.0.9';" });
+  const r1 = B.ensureFrontendInjection();
+  const html1 = mem.get(staticDir + '/index.html').data;
+  const m1 = html1.match(/trim-inject\.js\?v=([a-f0-9]+)/);
+  ok('首次注入成功', r1 === true, 'ret=' + r1);
+  ok('首次注入带 hash tag', !!m1, html1.slice(0, 160));
+  // 改变源脚本内容，再次注入
+  mem.set('/app/server/public/trim-inject.js', { data: "// v2 content changed\nvar V='1.0.9';function extra(){}" });
+  const r2 = B.ensureFrontendInjection();
+  const html2 = mem.get(staticDir + '/index.html').data;
+  const m2 = html2.match(/trim-inject\.js\?v=([a-f0-9]+)/);
+  ok('内容变化后再次注入成功', r2 === true);
+  ok('hash 随内容变化', !!m1 && !!m2 && m1[1] !== m2[1], 'h1=' + (m1&&m1[1]) + ' h2=' + (m2&&m2[1]));
+  ok('静态脚本同步为最新内容', mem.get(staticDir + '/trim-inject.js').data.includes('function extra'));
+}
+
 console.log('PASS=' + pass + ' FAIL=' + fail);
 process.exit(fail ? 1 : 0);
