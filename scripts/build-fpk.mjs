@@ -26,7 +26,15 @@ if (existsSync(resolve(root, 'package-lock.json'))) {
   cpSync(resolve(root, 'package-lock.json'), resolve(serverDir, 'package-lock.json'));
 }
 const nm = resolve(root, 'node_modules');
-if (existsSync(nm)) cpSync(nm, resolve(serverDir, 'node_modules'), { recursive: true });
+if (existsSync(nm)) {
+  // npm 在 Linux/CI 下会在 node_modules/.bin 生成指向绝对路径的符号链接；
+  // 飞牛安装器解压时拒绝创建指向目标目录之外的符号链接（code 10107）。
+  // dereference 把符号链接解析成真实文件，避免把 CI runner 的绝对路径带进安装包。
+  cpSync(nm, resolve(serverDir, 'node_modules'), { recursive: true, dereference: true });
+}
+// 运行时通过 node src/server.js 启动，不依赖任何 .bin 命令；移除以彻底消除符号链接风险。
+const binDir = resolve(serverDir, 'node_modules', '.bin');
+if (existsSync(binDir)) rmSync(binDir, { recursive: true, force: true });
 
 console.log('==> using fnOS system Node runtime (manifest install_dep_apps=nodejs_v24); no runtime bundled');
 
