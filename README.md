@@ -23,13 +23,24 @@
 | 代理支持 | HTTP / HTTPS / SOCKS4 / SOCKS5，可填账号密码，内置「测试代理」检测连通性 |
 | 飞牛原生 | 原生应用安装方式，使用飞牛「授权目录」选择影片文件夹，不越权读取其它文件 |
 
+### v1.1.1 面板改进
+
+- 影片名称列只显示 video 文件名；在手机或电脑上长按影片名即复制从 `/volxx` 开始的绝对路径，并弹窗提示。
+- 扫描目录选中后使用绿色高亮，不再弹 toast 打断操作。
+- 手机端加载版本、代理、扫描目录改为并发与超时保护，修复一直显示「检测中 / 未设置 / 路径不显示」。
+- 操作列只保留「搜索字幕」；字幕状态本身可点击打开字幕列表。
+- 下载成功后即时重算该影片字幕状态并刷新列表，不必重新扫描。
+- 字幕列表按一行一条展示：本地字幕与已下载线上记录按文件名合并，显示大小与下载时间，并保留 SubtitleCat 原页链接与重命名。
+- 安装向导支持填写首次扫描目录，多个目录用英文分号分隔，保存后重启仍生效。
+
 ## 快速开始
 
-1. **安装**：应用中心 → 手动安装 → 选择 `subtitlecat.fpk`（或从 Releases 下载最新版）；安装时系统会依据 manifest 自动安装依赖 `nodejs_v24:trim.media`（Node 24 LTS 运行时 + 飞牛影视）。
-2. **授权目录**：应用中心 → 让尘字幕助手 → 设置 → **授权目录** → 添加影片根目录（可多个）。
-3. **打开应用**：桌面图标启动，默认端口 `8797`，浏览器访问 `http://<NAS-IP>:8797`。
-4. **扫描**：选中已授权目录 → 点「开始收集此目录」，得到影片与字幕状态列表。
-5. **下载**：对目标影片点「搜字幕」→ 选结果和语言 → 下载，字幕自动落到影片目录。
+1. **安装**：应用中心手动安装 `subtitlecat.fpk`，或从 FnDepot 源在线安装；安装时按 manifest 自动安装依赖 `nodejs_v24:trim.media`（Node 24 + 飞牛影视）。
+2. **首次扫描目录**：安装向导可填 `/vol1/1000/影片` 等绝对路径；多个目录用英文分号 `;` 分隔。此目录会写入配置，重启应用仍生效，之后也可在面板里重新选择。
+3. **授权目录**：应用中心 → 让尘字幕助手 → 设置 → **授权目录** → 添加影片根目录（可多个）。
+4. **打开应用**：桌面图标启动，默认端口 `8797`，浏览器访问 `http://<NAS-IP>:8797`。
+5. **扫描**：选中已授权目录（绿色高亮）→ 点「开始收集此目录」，得到影片与字幕状态列表。
+6. **下载**：对目标影片点「搜字幕」→ 选结果和语言 → 下载，字幕自动落到影片目录；下载状态与字幕列表即时更新。
 
 ## 授权目录（重要）
 
@@ -123,7 +134,13 @@ git push origin v1.0.7
 | POST | `/api/proxy/test` | 测试代理连通性 |
 | GET | `/api/roots` | 当前授权可访问的根目录 |
 | GET | `/api/browse?path=` | 浏览目录（返回子目录与影片字幕状态） |
-| POST | `/api/scan` | 扫描目录，参数 `{ path, onlyMissing }` |
+| POST | `/api/scan` | 兼容旧版：扫描目录，参数 `{ path, onlyMissing }` |
+| POST | `/api/scan/start` | 开始扫描，结果写入 `scan-cache.json` |
+| POST | `/api/scan/pause` / `/api/scan/resume` / `/api/scan/stop` | 三态扫描控制 |
+| GET | `/api/scan/status` | 扫描任务状态 |
+| GET | `/api/scan/result` | 读取扫描结果，并即时重算字幕状态 |
+| GET | `/api/subtitles?dir=&base=` | 某影片本地字幕与线上已下载记录，供字幕列表合并展示 |
+| GET | `/api/autolog` | 定时扫描与自动下载日志 |
 | POST | `/api/search` | 搜索字幕，参数 `{ query, dir, base }`，返回双写法合并结果 |
 | POST | `/api/detail` | 读取某条结果的语言列表 |
 | POST | `/api/download` | 下载并落盘，参数 `{ dir, base, href, tag, onExisting }` |
@@ -133,17 +150,19 @@ git push origin v1.0.7
 
 ## 在 FnDepot 在线安装 / 更新（国内可用源）
 
-FnDepot 官方文档支持两种源地址：**JSON 直链** 与 GitHub 仓库地址。国内网络下 `github.com` / `raw.githubusercontent.com` 常连不上，请优先使用以下国内可达的 **JSON 直链**（实测返回完整 V2 源，含 1.0.3～1.0.7）：
+FnDepot 官方文档支持 **JSON 直链** 与 GitHub 仓库地址。国内网络下请优先用下面这个直链；它绕过 `raw.githubusercontent.com` 的边缘缓存，能即时拿到最新 `fnpack.json`（含 1.0.3～1.1.1 的真实 sha256/size）：
 
 ~~~
-https://gh-proxy.com/https://raw.githubusercontent.com/lqyiwwx/feiniu-subtitles-tool/main/fnpack.json
+https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/raw/refs/heads/main/fnpack.json
 ~~~
 
-备用直链（同样国内可达）：
+备用直链：
 
 ~~~
 https://ghfast.top/https://raw.githubusercontent.com/lqyiwwx/feiniu-subtitles-tool/main/fnpack.json
 ~~~
+
+如果之前添加的是旧 raw 缓存链接，请删除旧源后重新添加上面的新直链并同步，否则商店可能看不到 1.1.0/1.1.1 元数据。
 
 操作步骤：
 
@@ -198,6 +217,8 @@ node src/trim-bridge.js --remove    # 还原影视 socket 与 index.html
 - **搜索无结果或提示 BLOCKED**：SubtitleCat 有 Cloudflare 防护，配置可用代理后重试。
 - **下载的不是中文**：在结果里点「语言」手动选择；「下载中文」始终优先 zh-CN / zh。
 - **影视里没出现字幕**：确认字幕与视频同目录且主体名一致；必要时在影视中重新扫描媒体库。
+- **FnDepot 里点「直接更新」是否有风险**：商店安装的 App 可以覆盖更新；应用数据与配置在 `/vol1/@appdata/subtitlecat`，覆盖安装会保留 `config.json`、`downloads.jsonl`、`scan-cache.json`。但同一版本 FPK 不可变，源里的 `sha256/size` 必须与 Release 完全一致，否则 FnDepot 会校验失败。升级前仍建议备份数据目录。
+- **手动/CLI 安装后没有更新按钮**：这是 FnDepot issue #53 的设计限制（非商店来源不进入可更新列表）。若当前是通过 CLI/手动 FPK 安装，请先卸载，再从 FnDepot 源重新安装；配置与历史会从应用数据目录恢复。
 
 ## 安全与隐私
 

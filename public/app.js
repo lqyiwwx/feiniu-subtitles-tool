@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var BASE = location.pathname.indexOf('/app/subtitlecat') === 0 ? '/app/subtitlecat' : '';
-  var state = { roots: [], path: null, scanItems: [], activeVideo: null, proxy: null, pollTimer: null };
+  var state = { roots: [], path: null, hint: '', scanItems: [], activeVideo: null, proxy: null, pollTimer: null, lpTimer: null, lpFired: false };
 
   function api(path, opts) {
     opts = opts || {};
@@ -9,10 +9,16 @@
       opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
       opts.body = JSON.stringify(opts.body);
     }
-    return fetch(BASE + path, opts).then(function (r) {
+    var url = new URL(BASE + path, location.href).href;
+    opts.cache = 'no-store';
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var tm = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(url, opts).then(function (r) {
+      if (tm) clearTimeout(tm);
       return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
         if (!r.ok) throw new Error((j && j.error) ? j.error : ('HTTP ' + r.status)); return j; });
-    });
+    }).catch(function (e) { if (tm) clearTimeout(tm); throw e; });
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function $(id) { return document.getElementById(id); }
@@ -20,8 +26,18 @@
   function toast(msg, isErr) { var t = $('toast'); t.textContent = msg; t.className = 'toast' + (isErr ? ' err' : ''); clearTimeout(t._tm); t._tm = setTimeout(function () { t.className = 'toast hidden'; }, 3800); }
   function openModal(title) { $('modal-title').textContent = title; $('modal-body').innerHTML = ''; $('modal').classList.remove('hidden'); }
   function closeModal() { $('modal').classList.add('hidden'); }
+  function volPath(p) { var s = String(p || '').replace(/\\/g, '/'); var m = s.match(/\/vol\d+(\/.*)?$/); return m ? m[0] : s; }
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt);
+    return new Promise(function (res, rej) {
+      var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); res(); } catch (e) { rej(e); }
+      document.body.removeChild(ta);
+    });
+  }
 
-  function updateChip(p) { var c = $('proxy-chip'); if (!p || !p.type || p.type === 'none') { c.textContent = '代理：未设置'; c.className = 'chip'; } else { c.textContent = '代理：' + p.type + ' ' + (p.host || '') + ':' + (p.port || ''); c.className = 'chip on'; } }
+  function updateChip(p) { var c = $('proxy-chip'); if (!c) return; if (!p || !p.type || p.type === 'none') { c.textContent = '代理：未设置'; c.className = 'chip'; } else { c.textContent = '代理：' + p.type + ' ' + (p.host || '') + ':' + (p.port || ''); c.className = 'chip on'; } }
   function fillProxy(p) { p = p || {}; $('px-type').value = p.type || 'none'; $('px-host').value = p.host || ''; $('px-port').value = p.port || ''; $('px-user').value = p.username || ''; $('px-pass').value = p.password || ''; updateChip(p); }
   function readProxy() { return { type: $('px-type').value, host: $('px-host').value.trim(), port: $('px-port').value.trim(), username: $('px-user').value.trim(), password: $('px-pass').value }; }
   function saveProxy() { return api('/api/config', { method: 'POST', body: { proxy: readProxy() } }).then(function (r) { state.proxy = r.config.proxy; updateChip(r.config.proxy); toast('代理设置已保存'); }).catch(function (e) { toast('保存失败：' + e.message, true); }); }
@@ -59,21 +75,29 @@
   }
 
   function loadConfig() {
-    return api('/api/config').then(function (cfg) { state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillSchedule(cfg); });
+    return api('/api/config').then(function (cfg) { state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillSchedule(cfg); })
+      .catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); });
   }
   function loadVersion() {
     var c = $('version-chip');
     return api('/api/health').then(function (h) { state.version = h && h.version ? h.version : '未知'; if (c) { c.textContent = '当前版本：v' + state.version; c.className = 'chip version on'; } })
       .catch(function () { if (c) { c.textContent = '当前版本：未知'; c.className = 'chip version'; } });
   }
+  function renderRoots() {
+    var el = $('roots'); if (!el) return;
+    el.innerHTML = state.roots.length ? state.roots.map(function (p) {
+      var on = p === state.path;
+      return '<button class="rootchip' + (on ? ' active' : '') + '" data-action="pick-root" data-path="' + esc(p) + '">📁 ' + esc(p) + '</button>';
+    }).join('') : '<div class="empty">' + esc(state.hint || '尚未授权任何目录，请到飞牛应用设置里授权影片文件夹。') + '</div>';
+    var sel = $('sch-root');
+    if (sel) sel.innerHTML = '<option value="">（默认第一个授权目录）</option>' + state.roots.map(function (p) { return '<option value="' + esc(p) + '"' + (p === state.path ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('');
+  }
   function loadRoots() {
     return api('/api/roots').then(function (r) {
-      state.roots = r.roots || [];
-      $('roots').innerHTML = state.roots.length ? state.roots.map(function (p) { return '<button class="rootchip" data-action="pick-root" data-path="' + esc(p) + '">📁 ' + esc(p) + '</button>'; }).join('')
-        : '<div class="empty">' + esc(r.hint || '尚未授权任何目录，请到飞牛应用设置里授权影片文件夹。') + '</div>';
-      var sel = $('sch-root');
-      sel.innerHTML = '<option value="">（默认第一个授权目录）</option>' + state.roots.map(function (p) { return '<option value="' + esc(p) + '">' + esc(p) + '</option>'; }).join('');
-    });
+      state.roots = r.roots || []; state.hint = r.hint || '';
+      if (!state.path && state.roots.length) state.path = state.roots[0];
+      renderRoots();
+    }).catch(function (e) { state.roots = []; renderRoots(); toast('目录加载失败：' + e.message, true); });
   }
 
   function setScanButton(stateName) {
@@ -110,28 +134,29 @@
   function startScan(path) {
     var p = path || state.path || (state.roots[0]);
     if (!p) { toast('请先授权或选择目录', true); return; }
-    state.path = p;
+    state.path = p; renderRoots();
     api('/api/scan/start', { method: 'POST', body: { path: p, onlyMissing: $('only-missing').checked } }).then(function () {
       $('scan-summary').textContent = '扫描中…'; startPolling();
     }).catch(function (e) { toast('启动失败：' + e.message, true); });
   }
   function loadScanResult() {
-    api('/api/scan/result').then(function (r) {
+    return api('/api/scan/result').then(function (r) {
       var res = r.result;
       if (!res || !res.items) { $('scan-table').innerHTML = '<div class="empty">暂无扫描结果，点「开始扫描」</div>'; return; }
       state.scanItems = res.items;
       $('scan-summary').textContent = '扫描于 ' + new Date(res.time).toLocaleString() + ' · ' + res.total + ' 部影片 · ' + res.withChinese + ' 部已有中文';
       renderScan(res.items);
-    });
+    }).catch(function () {});
   }
   function renderScan(items) {
     if (!items.length) { $('scan-table').innerHTML = '<div class="empty">没有匹配的影片</div>'; return; }
     var rows = items.map(function (v, idx) {
       var sub = v.hasChinese ? '<span class="tag ok">存在中文字幕</span>' : (v.hasSubtitle ? '<span class="tag warn">有字幕·无中文</span>' : '<span class="tag no">不存在字幕</span>');
       var dl = v.downloadedCount ? ' <span class="tag ok">已下载 ' + v.downloadedCount + '</span>' : '';
-      return '<tr><td data-label="影片名称"><div>' + esc(v.name) + '</div><div class="muted small">' + esc(v.rel || '') + '</div></td>' +
-        '<td data-label="字幕状态">' + sub + dl + '</td>' +
-        '<td data-label="操作"><button class="primary sm" data-action="search-scan" data-idx="' + idx + '">搜索字幕</button> <button class="ghost sm" data-action="subtitle-list" data-idx="' + idx + '">字幕列表</button></td></tr>';
+      var full = volPath(v.path);
+      return '<tr><td data-label="影片名称"><div class="namecell" data-action="copy-path" data-path="' + esc(full) + '" title="长按复制完整路径">' + esc(v.name) + '</div></td>' +
+        '<td data-label="字幕状态"><button class="tagbtn" data-action="subtitle-list" data-idx="' + idx + '" title="查看字幕列表">' + sub + '</button>' + dl + '</td>' +
+        '<td data-label="操作"><button class="primary sm" data-action="search-scan" data-idx="' + idx + '">搜索字幕</button></td></tr>';
     }).join('');
     $('scan-table').innerHTML = '<table class="tbl"><thead><tr><th>影片名称</th><th>字幕状态</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
@@ -174,26 +199,46 @@
       dst.innerHTML = '<div class="detail-title">' + esc(d.title || '') + ' · 可选语言</div>' + (items || '<div class="empty">无可用下载语言</div>') + '<button class="ghost sm" data-action="close-detail" style="margin-top:10px">收起</button>';
     }).catch(function (e) { dst.innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; });
   }
+  function fmtSize(n) { n = Number(n || 0); if (!n) return '—'; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
+  function fmtTime(t) { if (!t) return ''; try { return new Date(t).toLocaleString(); } catch (e) { return ''; } }
+  function subRow(h, loc) {
+    var name = (loc && loc.name) || (h && h.fileName) || '';
+    var lang = (loc && loc.lang) || (h && h.langTag) || '';
+    var cn = (loc && loc.isChinese) || (h && /^zh/i.test(String(h.langTag || '')));
+    var size = (loc && loc.size != null) ? loc.size : (h && h.bytes);
+    var time = h && h.time;
+    var tag = cn ? '<span class="tag ok">中文</span>' : '<span class="tag">' + esc(lang || '未知') + '</span>';
+    var origin = h ? (h.auto ? '<span class="tag q">定时下载</span>' : '<span class="tag ok">手动下载</span>') : '<span class="tag">本地</span>';
+    var meta = [size != null ? ('大小 ' + fmtSize(size)) : '', time ? ('下载 ' + fmtTime(time)) : ''].filter(Boolean).map(esc).join(' · ');
+    var link = h && h.pageUrl ? '<a href="' + esc(h.pageUrl) + '" target="_blank" rel="noopener">SubtitleCat 原页 ↗</a>' : '';
+    var rename = loc && !/\.(zh|zh-cn|zh-tw)\./i.test(loc.name) ? '<button class="ghost sm" data-action="rename" data-file="' + esc(loc.name) + '">重命名为规范名</button>' : '';
+    return '<div class="result"><div class="r-main"><div class="r-name">' + esc(name) + ' ' + tag + ' ' + origin + '</div><div class="r-meta">' + meta + '</div><div class="r-q">' + link + '</div></div><div class="r-actions">' + rename + '</div></div>';
+  }
   function openSubtitleList(v) {
     state.activeVideo = v;
     openModal('字幕列表 · ' + v.base);
     $('modal-body').innerHTML = '<div class="muted">加载中…</div>';
     api('/api/subtitles?dir=' + encodeURIComponent(v.dir) + '&base=' + encodeURIComponent(v.base)).then(function (d) {
-      var locals = (d.local || []).map(function (s) {
-        var rename = /\.(zh|zh-cn|zh-tw)./i.test(s.name) ? '' : '<button class="ghost sm" data-action="rename" data-file="' + esc(s.name) + '">重命名为规范名</button>';
-        return '<div class="subrow"><span><span class="tag ' + (s.isChinese ? 'ok' : '') + '">' + esc(s.lang || '未知') + '</span> ' + esc(s.name) + '</span>' + rename + '</div>';
-      }).join('') || '<div class="empty">暂无本地字幕</div>';
-      var onlines = (d.online || []).map(function (h) {
-        return '<div class="subrow"><span><span class="tag ' + (h.auto ? 'q' : 'ok') + '">' + (h.auto ? '定时下载' : '手动下载') + '</span> ' + esc(h.fileName || '') + '<div class="small muted">' + esc(new Date(h.time).toLocaleString()) + ' · ' + esc(h.language || h.langTag || '') + '</div>' + (h.pageUrl ? '<a href="' + esc(h.pageUrl) + '" target="_blank" rel="noopener">' + esc(h.sourceName || h.pageUrl) + '</a>' : '') + '</span></div>';
-      }).join('') || '<div class="empty">暂无下载记录</div>';
-      $('modal-body').innerHTML = '<div class="section-title">本地字幕</div>' + locals + '<div class="section-title">已下载字幕 · 对应 SubtitleCat 线上链接</div>' + onlines;
+      var locals = d.local || [], onlines = d.online || [], used = {}, rows = [];
+      onlines.forEach(function (h) {
+        var li = -1;
+        for (var i = 0; i < locals.length; i++) { if (!used[i] && locals[i].name === h.fileName) { li = i; break; } }
+        if (li >= 0) used[li] = true;
+        rows.push(subRow(h, li >= 0 ? locals[li] : null));
+      });
+      locals.forEach(function (s, i) { if (!used[i]) rows.push(subRow(null, s)); });
+      $('modal-body').innerHTML = rows.length ? ('<div class="list-tip">一条字幕一行；本地文件与已下载记录自动合并</div>' + rows.join('')) : '<div class="empty">暂无字幕，点字幕状态旁按钮搜索并下载</div>';
     }).catch(function (e) { $('modal-body').innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; });
   }
   function doDownload(href, tag, name) {
     var av = state.activeVideo; if (!av) return;
     toast('下载中…');
     api('/api/download', { method: 'POST', body: Object.assign({ dir: av.dir, base: av.base, href: href, onExisting: 'keep' }, tag ? { tag: tag } : {}, name ? { sourceName: name } : {}) }).then(function (r) {
-      toast('✅ 已保存：' + r.fileName); startPolling(); loadScanResult();
+      toast('✅ 已保存：' + r.fileName);
+      loadScanResult().then(function () {
+        if (!$('modal').classList.contains('hidden') && state.activeVideo && state.activeVideo.base === av.base) openSubtitleList(av);
+      });
+      loadHistory();
     }).catch(function (e) { toast('下载失败：' + e.message, true); });
   }
   function doRename(file) {
@@ -216,11 +261,34 @@
     }).catch(function (e) { toast('加载记录失败：' + e.message, true); });
   }
 
+  document.addEventListener('pointerdown', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('[data-action="copy-path"]') : null;
+    if (!t) return;
+    state.lpFired = false;
+    clearTimeout(state.lpTimer);
+    state.lpTimer = setTimeout(function () {
+      state.lpFired = true;
+      var p = t.getAttribute('data-path') || '';
+      copyText(p).then(function () { toast('已复制路径：' + p); }).catch(function () { toast('复制失败：' + p, true); });
+    }, 600);
+  });
+  ['pointerup', 'pointercancel', 'pointermove'].forEach(function (n) {
+    document.addEventListener(n, function () { clearTimeout(state.lpTimer); state.lpTimer = null; });
+  });
+  document.addEventListener('contextmenu', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('[data-action="copy-path"]') : null;
+    if (t) ev.preventDefault();
+  });
+
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest ? ev.target.closest('[data-action]') : null;
     if (!t) return;
     var a = t.getAttribute('data-action');
-    if (a === 'pick-root') { state.path = t.getAttribute('data-path'); toast('已选择：' + state.path); }
+    if (a === 'copy-path') return;
+    if (a === 'pick-root') {
+      state.path = t.getAttribute('data-path'); renderRoots();
+      var sel = $('sch-root'); if (sel) sel.value = state.path || '';
+    }
     else if (a === 'search-scan') { var idx = parseInt(t.getAttribute('data-idx'), 10); var sv = state.scanItems[idx]; if (sv) openSearchFor(sv); }
     else if (a === 'subtitle-list') { var i2 = parseInt(t.getAttribute('data-idx'), 10); var sv2 = state.scanItems[i2]; if (sv2) openSubtitleList(sv2); }
     else if (a === 'do-search') { doSearch($('q-input').value.trim()); }
@@ -251,5 +319,5 @@
   $('modal-close').addEventListener('click', closeModal);
   $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
 
-  loadConfig(); loadVersion(); loadRoots(); loadScanResult(); pollScan();
+  Promise.allSettled([loadConfig(), loadVersion(), loadRoots(), loadScanResult()]).then(pollScan);
 })();

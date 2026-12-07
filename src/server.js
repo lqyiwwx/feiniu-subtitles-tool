@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, saveConfig } from './config.js';
+import { loadConfig, saveConfig, bootstrapScanRoots } from './config.js';
 import { testProxy } from './neta.js';
 import { searchAll, getDetail } from './subtitlecat.js';
 import { scanFolder, listSubtitles, subtitlesForVideo, SKIP_DIRS } from './scan.js';
@@ -17,6 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let APP_VERSION = '1.0.0';
 try { APP_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || APP_VERSION; } catch (e) {}
 
+bootstrapScanRoots();
 const app = express();
 app.use(express.json({ limit: '4mb' }));
 app.use(function (req, res, next) {
@@ -125,7 +126,27 @@ app.post('/api/scan/stop', function (req, res) {
 app.get('/api/scan/status', function (req, res) {
   res.json({ state: job.state, total: job.total, done: job.done, err: job.err, root: job.root });
 });
-app.get('/api/scan/result', function (req, res) { res.json({ result: loadScan() }); });
+app.get('/api/scan/result', function (req, res) {
+  // 每次读取时按当前磁盘重新计算字幕状态，下载/重命名后无需重新扫描也能即时反映。
+  const cached = loadScan();
+  if (!cached || !cached.items) return res.json({ result: cached });
+  let changed = false;
+  for (const it of cached.items) {
+    try {
+      const subs = listSubtitles(it.dir, it.base);
+      const hasChinese = subs.some(function (s) { return String(s.lang || '').toLowerCase().indexOf('zh') === 0; });
+      const ids = downloadedSourceIds(it.dir, it.base);
+      if (it.hasSubtitle !== (subs.length > 0) || it.hasChinese !== hasChinese || it.downloadedCount !== ids.size) changed = true;
+      it.subtitles = subs;
+      it.hasSubtitle = subs.length > 0;
+      it.hasChinese = hasChinese;
+      it.downloadedCount = ids.size;
+      it.downloadedIds = Array.from(ids);
+    } catch (e) {}
+  }
+  const result = changed ? saveScan(cached) : cached;
+  res.json({ result: result });
+});
 
 // ---------- subtitle list: local files + online source links from history ----------
 app.get('/api/subtitles', function (req, res) {
@@ -134,7 +155,13 @@ app.get('/api/subtitles', function (req, res) {
     const base = String(req.query.base || '');
     if (!dir || !base) return res.status(400).json({ error: '缺少 dir/base' });
     if (!isUnderAllowed(dir)) return res.status(403).json({ error: '目录不在授权范围' });
-    const local = listSubtitles(dir, base).map(function (s) { return { name: s.name, path: s.path, lang: s.lang, isChinese: String(s.lang || '').toLowerCase().indexOf('zh') === 0 }; });
+    const local = listSubtitles(dir, base).map(function (s) {
+      let size = null;
+      try { size = fs.statSync(s.path).size; } catch (e) {}
+      let mtime = null;
+      try { mtime = fs.statSync(s.path).mtime.toISOString(); } catch (e) {}
+      return { name: s.name, path: s.path, lang: s.lang, isChinese: String(s.lang || '').toLowerCase().indexOf('zh') === 0, size: size, mtime: mtime };
+    });
     const hist = historyForVideo(dir, base);
     const online = hist.map(function (h) {
       return {

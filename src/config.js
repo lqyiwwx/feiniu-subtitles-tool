@@ -43,4 +43,18 @@ export function saveConfig(patch) {
   return next;
 }
 
+// 首次安装：把 wizard 里填的扫描目录（SCAN_PATH，分号分隔）写入 devRoots 并持久化。
+// 之后重启应用依然生效；用户仍可在面板里改。
+export function bootstrapScanRoots() {
+  const raw = String(process.env.SCAN_PATH || '').trim();
+  if (!raw) return;
+  const add = raw.split(/[;；\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!add.length) return;
+  const cur = loadConfig();
+  const roots = Array.isArray(cur.devRoots) ? cur.devRoots.slice() : [];
+  let changed = false;
+  add.forEach(function (p) { if (roots.indexOf(p) === -1) { roots.push(p); changed = true; } });
+  if (changed) saveConfig({ devRoots: roots });
+}
+
 export { DEFAULTS };

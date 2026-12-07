@@ -9,6 +9,8 @@ export SC_DATA_DIR="${SC_DATA_DIR:-${TRIM_PKGVAR}}"
 export SC_CONFIG_DIR="${SC_CONFIG_DIR:-${TRIM_PKGETC:-${TRIM_PKGVAR}/etc}}"
 export PORT="${APP_PORT:-${TRIM_SERVICE_PORT:-8797}}"
 export HOST="0.0.0.0"
+# wizard 里填的首次扫描目录，传给后端持久化到 config.json（多个目录用英文分号分隔）
+export SCAN_PATH="${SCAN_PATH:-}"
 
 log_msg() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
