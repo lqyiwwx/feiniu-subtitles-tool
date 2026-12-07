@@ -239,6 +239,7 @@
     $('search-status').textContent = '搜索中…'; $('search-results').innerHTML = '';
     api('/api/search', { method: 'POST', body: { query: q, dir: av.dir, base: av.base } }).then(function (r) {
       state.searchSnapshot = r.results || [];
+      state.searchPage = 1;
       var parts = ['已搜索：' + (r.queries || []).join(' / ')];
       if (r.errors && r.errors.length) parts.push('部分失败：' + r.errors.length + ' 项');
       $('search-status').textContent = parts.join(' · '); renderResults(state.searchSnapshot);
@@ -401,7 +402,7 @@
     else if (a === 'dl-lang') { doDownload(t.getAttribute('data-href'), t.getAttribute('data-tag'), ''); }
     else if (a === 'star') { doStar(t.getAttribute('data-id'), t.getAttribute('data-file'), t.getAttribute('data-star') !== '0'); }
     else if (a === 'rename') { doRename(t.getAttribute('data-file')); }
-    else if (a === 'page-prev' || a === 'page-next') { var target = t.getAttribute('data-target'); var step = a === 'page-next' ? 1 : -1; if (target === 'scan-pager') { state.scanPage = Math.max(1, state.scanPage + step); renderScan(); } else if (target === 'hist-pager') { state.histPage = Math.max(1, state.histPage + step); renderHistory(); } else if (target === 'auto-pager') { state.autoPage = Math.max(1, (state.autoPage || 1) + step); renderAutoLog(); } }
+    else if (a === 'page-prev' || a === 'page-next') { var target = t.getAttribute('data-target'); var step = a === 'page-next' ? 1 : -1; if (target === 'scan-pager') { state.scanPage = Math.max(1, state.scanPage + step); renderScan(); } else if (target === 'hist-pager') { state.histPage = Math.max(1, state.histPage + step); renderHistory(); } else if (target === 'auto-pager') { state.autoPage = Math.max(1, (state.autoPage || 1) + step); renderAutoLog(); } else if (target === 'search-pager') { state.searchPage = Math.max(1, (state.searchPage || 1) + step); renderResults(state.searchSnapshot || []); } }
   });
   document.addEventListener('contextmenu', function (ev) { var t = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null; if (t && (t.getAttribute('data-action') === 'copy-path' || t.getAttribute('data-action') === 'star')) ev.preventDefault(); });
   function each(list, fn) { for (var i = 0; i < list.length; i++) fn(list[i]); }
