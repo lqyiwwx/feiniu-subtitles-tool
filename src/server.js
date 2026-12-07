@@ -110,6 +110,8 @@ app.get('/api/takeover/status', async function (req, res) {
   try { lastMedia = JSON.parse(fs.readFileSync(path.join(dataDir, 'last-media.json'), 'utf8')); } catch (e) {}
   try { subtitleCount = Object.keys(JSON.parse(fs.readFileSync(path.join(dataDir, 'subtitle-index.json'), 'utf8')) || {}).length; } catch (e) {}
   try { logTail = fs.readFileSync(path.join(dataDir, 'trim-bridge.log'), 'utf8').split('\n').slice(-20).join('\n'); } catch (e) {}
+  let injectHeartbeat = null;
+  try { injectHeartbeat = JSON.parse(fs.readFileSync(path.join(dataDir, 'inject-heartbeat.json'), 'utf8')); } catch (e) {}
   let pid = 0, pidAlive = false;
   try { pid = parseInt(fs.readFileSync(path.join(dataDir, 'trim-bridge.pid'), 'utf8').trim(), 10); if (pid) { process.kill(pid, 0); pidAlive = true; } } catch (e) {}
   const staticCands = ['/usr/local/apps/@appcenter/trim.media/static', '/usr/local/apps/trim.media/static'];
@@ -143,7 +145,7 @@ app.get('/api/takeover/status', async function (req, res) {
   res.json({ ok: true, flags: flags, active: active,
     listen: listen, listenExists: listenExists, upstream: upstream, upstreamExists: upstreamExists,
     pid: pid, pidAlive: pidAlive, lastMedia: lastMedia, subtitleCount: subtitleCount,
-    staticDir: staticDir, injected: injected, logTail: logTail, hint: hint, searchProbe: searchProbe });
+    staticDir: staticDir, injected: injected, logTail: logTail, hint: hint, searchProbe: searchProbe, injectHeartbeat: injectHeartbeat });
 });
 app.get('/api/config', function (req, res) { res.json(loadConfig()); });
 app.post('/api/config', function (req, res) {

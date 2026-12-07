@@ -15,6 +15,7 @@ const STATE_DIR = process.env.SC_DATA_DIR || process.env.TRIM_PKGVAR || path.joi
 const LOG_FILE = path.join(STATE_DIR, 'trim-bridge.log');
 const INDEX_FILE = path.join(STATE_DIR, 'subtitle-index.json');
 const LAST_FILE = path.join(STATE_DIR, 'last-media.json');
+const HEARTBEAT_FILE = path.join(STATE_DIR, 'inject-heartbeat.json');
 const APP_PORT = Number(process.env.PORT || process.env.APP_PORT || process.env.TRIM_SERVICE_PORT || 8797);
 const APP_VERSION = (function () {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || '1.0.4'; }
@@ -310,6 +311,23 @@ function handleBridge(req, res, u) {
     const age = Date.now() - Date.parse(lastMedia.at || 0);
     return sendJson(res, 200, { ok: true, ageMs: age, media: lastMedia });
   }
+  if (pathOnly === '/heartbeat' && req.method === 'POST') {
+    let chunks = [];
+    req.on('data', function (c) { chunks.push(c); });
+    req.on('end', function () {
+      try {
+        var hb = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        hb.at = new Date().toISOString();
+        fs.writeFileSync(HEARTBEAT_FILE, JSON.stringify(hb));
+        sendJson(res, 200, { ok: true });
+      } catch (e) { sendJson(res, 400, { error: e.message }); }
+    });
+    return;
+  }
+  if (pathOnly === '/heartbeat') {
+    try { return sendJson(res, 200, { ok: true, heartbeat: JSON.parse(fs.readFileSync(HEARTBEAT_FILE, 'utf8')) }); }
+    catch (e) { return sendJson(res, 200, { ok: true, heartbeat: null }); }
+  }
   if (pathOnly === '/status' || pathOnly === '/health') {
     return sendJson(res, 200, {
       ok: true, version: APP_VERSION, listen: LISTEN, upstream: UPSTREAM,
@@ -474,9 +492,13 @@ function ensureFrontendInjection() {
       fs.copyFileSync(src, jsTarget);
       try { fs.chmodSync(jsTarget, 0o644); } catch (e) {}
       log('frontend injection applied to ' + htmlPath);
-    } else if (!fs.existsSync(jsTarget)) {
-      fs.copyFileSync(src, jsTarget);
-      log('frontend script restored');
+    } else {
+      // 版本 tag 未变但脚本内容更新时，强制同步最新脚本，避免影视侧一直用旧代码
+      try {
+        const cur = fs.existsSync(jsTarget) ? fs.readFileSync(jsTarget) : Buffer.alloc(0);
+        const latest = fs.readFileSync(src);
+        if (!cur.equals(latest)) { fs.copyFileSync(src, jsTarget); log('frontend script updated to latest content'); }
+      } catch (e) { try { fs.copyFileSync(src, jsTarget); } catch (e2) {} }
     }
     return true;
   } catch (e) { lastInjectionError = e.message; log('frontend injection failed', e.message); return false; }
