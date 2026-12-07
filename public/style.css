@@ -22,6 +22,9 @@ body{background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMa
 .subtabs{display:flex;gap:6px;margin:12px 0;border-bottom:1px solid var(--line);overflow-x:auto}
 .subtabs button{border:1px solid var(--line);border-bottom:none;background:var(--bg);color:var(--muted);padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13px;white-space:nowrap}
 .subtabs button.active{background:var(--panel2);color:var(--text);font-weight:600}
+.subtabs-settings{margin-bottom:0;border-bottom:none}
+.settings-panel{margin-top:14px}
+.help{display:block;color:var(--muted);font-size:11px;line-height:1.5;margin-top:4px}
 main{padding:14px 20px 60px;max-width:1280px;margin:0 auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .card-title{font-weight:600;margin-bottom:12px;color:var(--text)}
@@ -115,6 +118,7 @@ button.star.on{background:rgba(245,158,11,.18);border-color:#fbbf24}
   .form{grid-template-columns:1fr}
   .form label{max-width:100%}
   .rootchecks{grid-template-columns:1fr}
+  .subtabs-settings button{flex:1}
   .sub-title{margin-top:10px}
   .row.wrap>*,.scan-controls>*{max-width:100%}
   .scan-controls button{flex:1 1 45%}

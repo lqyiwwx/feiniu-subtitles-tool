@@ -118,6 +118,7 @@
     if ($('sch-dl-mode')) $('sch-dl-mode').value = s.downloadMode || 'most';
     if ($('sch-max')) $('sch-max').value = s.maxDownload || 5;
     if ($('rt-enabled')) $('rt-enabled').checked = !!rt.enabled;
+    if ($('rt-autodl')) $('rt-autodl').checked = rt.autoDownload !== false;
     if ($('rt-mode')) $('rt-mode').value = rt.watchMode || 'native';
     if ($('rt-dl-mode')) $('rt-dl-mode').value = rt.downloadMode || 'most';
     if ($('rt-max')) $('rt-max').value = rt.maxDownload || 5;
@@ -135,11 +136,11 @@
   function saveRealtime() {
     var roots = checkedRoots($('rt-roots'));
     if (!roots.length) { $('rt-result').textContent = '请至少选择一个检测目录'; toast('请至少选择一个检测目录', true); return; }
-    var r = { enabled: $('rt-enabled').checked, roots: roots, watchMode: $('rt-mode') ? $('rt-mode').value : 'native', autoDownload: true, downloadMode: $('rt-dl-mode').value, maxDownload: Number($('rt-max').value) };
+    var r = { enabled: $('rt-enabled').checked, roots: roots, watchMode: $('rt-mode') ? $('rt-mode').value : 'native', autoDownload: $('rt-autodl') ? $('rt-autodl').checked : true, downloadMode: $('rt-dl-mode').value, maxDownload: Number($('rt-max').value) };
     api('/api/config', { method: 'POST', body: { realtime: r } }).then(function () { $('rt-result').textContent = '✅ 已保存（' + new Date().toLocaleTimeString() + '）'; toast('实时设置已保存'); }).catch(function (e) { $('rt-result').textContent = '保存失败：' + e.message; });
   }
 
-  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillScheduleFromCfg(); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; if ($('scan-dl-mode')) $('scan-dl-mode').value = state.scanCfg.downloadMode || 'most'; } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
+  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillScheduleFromCfg(); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; if ($('scan-dl-mode')) $('scan-dl-mode').value = state.scanCfg.downloadMode || 'most'; if ($('scan-max')) $('scan-max').value = state.scanCfg.maxDownload || 5; } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
   function loadVersion() { var c = $('version-chip'); return api('/api/health').then(function (h) { state.version = h && h.version ? h.version : '未知'; if (c) { c.textContent = '当前版本：v' + state.version; c.className = 'chip version on'; } }).catch(function () { if (c) { c.textContent = '当前版本：未知'; c.className = 'chip version'; } }); }
   function renderRoots() {
     var el = $('roots'); if (!el) return;
@@ -184,7 +185,8 @@
     state.path = p; renderRoots();
     var auto = !!($('scan-autodl') && $('scan-autodl').checked);
     var mode = $('scan-dl-mode') ? $('scan-dl-mode').value : 'none';
-    api('/api/scan/start', { method: 'POST', body: { path: p, onlyMissing: $('only-missing').checked, autoDownload: auto, downloadMode: mode === 'none' ? 'most' : mode } }).then(function () { $('scan-summary').textContent = '扫描中…'; startPolling(); }).catch(function (e) { toast('启动失败：' + e.message, true); });
+    var max = $('scan-max') ? Number($('scan-max').value) || 5 : 5;
+    api('/api/scan/start', { method: 'POST', body: { path: p, onlyMissing: $('only-missing').checked, autoDownload: auto, downloadMode: mode === 'none' ? 'most' : mode, maxDownload: max } }).then(function () { $('scan-summary').textContent = '扫描中…'; startPolling(); }).catch(function (e) { toast('启动失败：' + e.message, true); });
   }
   function pageBar(elId, total, page, pageSize) {
     var el = $(elId); if (!el) return;
@@ -399,7 +401,8 @@
     else if (a === 'dl-cn') { doDownload(t.getAttribute('data-href'), '', t.getAttribute('data-name')); }
     else if (a === 'dl-lang') { doDownload(t.getAttribute('data-href'), t.getAttribute('data-tag'), ''); }
     else if (a === 'star') { doStar(t.getAttribute('data-id'), t.getAttribute('data-file'), t.getAttribute('data-star') !== '0'); }
-    else if (a === 'log-tab') { var which = t.getAttribute('data-log'); each(document.querySelectorAll('.subtabs button'), function (x) { if (x.getAttribute('data-log') === which) x.classList.add('active'); else x.classList.remove('active'); }); var dl = $('log-download'), sl = $('log-scan'); if (dl) { if (which === 'download') dl.classList.remove('hidden'); else dl.classList.add('hidden'); } if (sl) { if (which === 'scan') sl.classList.remove('hidden'); else sl.classList.add('hidden'); } }
+    else if (a === 'log-tab') { var which = t.getAttribute('data-log'); each(document.querySelectorAll('.subtabs-log button'), function (x) { if (x.getAttribute('data-log') === which) x.classList.add('active'); else x.classList.remove('active'); }); var dl = $('log-download'), sl = $('log-scan'); if (dl) { if (which === 'download') dl.classList.remove('hidden'); else dl.classList.add('hidden'); } if (sl) { if (which === 'scan') sl.classList.remove('hidden'); else sl.classList.add('hidden'); } }
+    else if (a === 'settings-tab') { var panel = t.getAttribute('data-panel'); each(document.querySelectorAll('.subtabs-settings button'), function (x) { if (x.getAttribute('data-panel') === panel) x.classList.add('active'); else x.classList.remove('active'); }); each(document.querySelectorAll('.settings-panel'), function (p) { if (p.id === 'settings-' + panel) p.classList.remove('hidden'); else p.classList.add('hidden'); }); }
     else if (a === 'rename') { doRename(t.getAttribute('data-file')); }
     else if (a === 'page-prev' || a === 'page-next') { var target = t.getAttribute('data-target'); var step = a === 'page-next' ? 1 : -1; if (target === 'scan-pager') { state.scanPage = Math.max(1, state.scanPage + step); renderScan(); } else if (target === 'hist-pager') { state.histPage = Math.max(1, state.histPage + step); renderHistory(); } else if (target === 'auto-pager') { state.autoPage = Math.max(1, (state.autoPage || 1) + step); renderAutoLog(); } else if (target === 'search-pager') { state.searchPage = Math.max(1, (state.searchPage || 1) + step); renderResults(state.searchSnapshot || []); } }
   });

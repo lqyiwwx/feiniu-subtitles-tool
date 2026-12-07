@@ -26,6 +26,7 @@
         <button id="btn-stop" class="ghost hidden">⏹ 停止</button>
         <label class="check"><input type="checkbox" id="only-missing"> 只看缺中文字幕</label>
         <label class="check"><input type="checkbox" id="scan-autodl"> 扫描后自动下载</label>
+        <label class="scan-max-label" title="本轮最多下载多少个字幕">最多 <input id="scan-max" type="number" min="1" max="50" value="5" style="width:62px"> 个</label>
         <select id="scan-dl-mode" title="自动下载策略">
           <option value="none">不自动下载</option>
           <option value="all">下载全部字幕</option>
@@ -46,6 +47,12 @@
 
   <section id="view-settings" class="view hidden">
     <div class="card">
+      <div class="card-title">自动化设置</div>
+      <p class="list-tip">定时扫描与实时检测分别保存、互不影响。扫描目录都需自行选择，不设默认目录。</p>
+      <div class="subtabs subtabs-settings"><button type="button" data-action="settings-tab" data-panel="timed" class="active">⏰ 定时扫描</button><button type="button" data-action="settings-tab" data-panel="realtime">⚡ 实时检测</button></div>
+    </div>
+
+    <div class="card settings-panel" id="settings-timed">
       <div class="card-title">定时扫描</div>
       <p class="list-tip">按天/周/月定时扫描指定目录，可自动下载字幕。扫描目录必须自行选择，不设默认。</p>
       <div class="form">
@@ -72,23 +79,24 @@
           <option value="most">下载量最多的字幕</option>
           <option value="upmost">👍 且下载量最多</option>
         </select></label>
-        <label>最多下载 <input id="sch-max" type="number" min="1" max="50" value="5"></label>
+        <label>本轮最多下载多少个字幕 <input id="sch-max" type="number" min="1" max="50" value="5"><span class="help">达到数量后停止本轮自动下载，不限制扫描出的影片数量。策略为「下载量最多 / 👍且最多」时，一部影片通常只下载 1 个，因此这个数约等于最多处理几部影片。</span></label>
       </div>
       <div class="row wrap" style="margin-top:14px"><button id="btn-save-schedule" class="primary">保存定时设置</button><span id="sch-result" class="muted"></span></div>
     </div>
 
-    <div class="card">
+    <div class="card settings-panel hidden" id="settings-realtime">
       <div class="card-title">实时检测新增影片</div>
       <p class="list-tip">性能模式实时监听文件系统变更（需系统原生目录）；兼容模式每 30 秒检查文件树（群晖/SMB/NFS/远程挂载适用）。与定时扫描独立开关。</p>
       <div class="form">
         <label class="check"><input type="checkbox" id="rt-enabled"> 启用实时检测</label>
         <label>监控模式 <select id="rt-mode"><option value="native">性能模式 · 原生文件系统监听（响应及时，需系统原生目录）</option><option value="poll">兼容模式 · 每30秒检查文件树（群晖/SMB/NFS/远程挂载用此模式）</option></select></label>
+        <label class="check"><input type="checkbox" id="rt-autodl"> 检测到新增影片后自动下载字幕</label>
         <label>自动下载策略 <select id="rt-dl-mode">
           <option value="all">下载全部字幕</option>
           <option value="most">下载量最多的字幕</option>
           <option value="upmost">👍 且下载量最多</option>
         </select></label>
-        <label>最多下载 <input id="rt-max" type="number" min="1" max="50" value="5"></label>
+        <label>本轮最多下载多少个字幕 <input id="rt-max" type="number" min="1" max="50" value="5"><span class="help">达到数量后停止本轮自动下载。策略选「下载全部字幕」时，1 部影片可能下载多个字幕；按数量上限控制，避免远程目录一次抓取过多。</span></label>
       </div>
       <div class="sub-title">检测目录（可多选）</div>
       <div id="rt-roots" class="rootchecks"></div>
@@ -119,7 +127,7 @@
   <section id="view-history" class="view hidden">
     <div class="card">
       <div class="row"><button id="btn-refresh-history" class="ghost">刷新</button><span class="muted">下载字幕日志与扫描、定时日志</span></div>
-      <div class="subtabs"><button data-action="log-tab" data-log="download" class="active">下载日志</button><button data-action="log-tab" data-log="scan">扫描日志</button></div>
+      <div class="subtabs subtabs-log"><button data-action="log-tab" data-log="download" class="active">下载日志</button><button data-action="log-tab" data-log="scan">扫描日志</button></div>
       <div id="log-download">
         <div class="row"><select id="hist-sort"><option value="time">按时间</option><option value="base">按影片</option><option value="fileName">按字幕文件</option></select><button id="hist-sortdir" class="ghost" title="切换升降序">↓ 降序</button></div>
         <div id="history-table"></div>

@@ -123,7 +123,7 @@ app.post('/api/scan/start', function (req, res) {
   const root = path.resolve(body.path || roots[0]);
   if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) return res.status(400).json({ error: '目录不存在：' + root });
   if (!isUnderAllowed(root)) return res.status(403).json({ error: '该目录不在授权范围内' });
-  if (body.autoDownload !== undefined || body.downloadMode !== undefined) saveConfig({ scan: { autoDownload: !!body.autoDownload, downloadMode: body.downloadMode || 'most' } });
+  if (body.autoDownload !== undefined || body.downloadMode !== undefined || body.maxDownload !== undefined) saveConfig({ scan: { autoDownload: !!body.autoDownload, downloadMode: body.downloadMode || 'most', maxDownload: Math.max(1, Number(body.maxDownload) || 5) } });
   const started = jobStart(root, body.onlyMissing, body.autoDownload, body.downloadMode, body.maxDownload);
   res.json({ ok: true, started, state: job.state });
 });
