@@ -36,7 +36,19 @@ if (existsSync(runtime)) {
   console.warn('[warn] vendor/node-linux-x64 missing, app will rely on system node');
 }
 
-const fnpack = process.env.FNPACK || 'D:/lrc/tmp/uploads/fnpack.exe';
-console.log('==> fnpack build --nosign');
+function which(cmd) {
+  try {
+    const out = execSync(process.platform === 'win32' ? `where ${cmd}` : `command -v ${cmd}`, { encoding: 'utf8' });
+    const line = out.split(/\r?\n/).find(Boolean);
+    return line || null;
+  } catch (e) { return null; }
+}
+const bundled = resolve(root, 'tools', 'fnpack');
+const fnpack = process.env.FNPACK || which('fnpack') || (existsSync(bundled) ? bundled : null);
+if (!fnpack) {
+  console.error('fnpack not found. Set FNPACK, put fnpack in PATH, or run: node scripts/fetch-fnpack.mjs');
+  process.exit(1);
+}
+console.log('==> fnpack build --nosign using', fnpack);
 execSync(`"${fnpack}" build --nosign -d "${pkgDir}"`, { cwd: pkgDir, stdio: 'inherit' });
 console.log('==> done. fpk should be in', pkgDir);

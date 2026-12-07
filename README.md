@@ -90,8 +90,27 @@ subtitlecat-fnos/
 ~~~bash
 npm install --omit=dev
 node scripts/fetch-node.mjs     # 首次构建前，拉取内置 Linux Node 运行时
+node scripts/fetch-fnpack.mjs   # Linux/macOS 下载打包工具；本地 CI 自动完成
 npm start                       # 本地开发，默认 http://127.0.0.1:8797
 npm run build                   # 生成 subtitlecat/subtitlecat.fpk
+~~~
+
+npm run build 会优先使用 `FNPACK` 环境变量，其次是 PATH 中的 `fnpack`，最后是仓库内 `tools/fnpack`。
+
+## GitHub Actions 自动构建
+
+已内置 `.github/workflows/build.yml`，GitHub Actions 在 Ubuntu 上自行编译，无需上传本地 fnpack.exe：
+
+- 触发方式：推送 `v*` 标签（例如 `v1.0.5`），或在 Actions 页面手动运行「构建 fnOS 安装包」并填写版本号；留空则使用 `package.json` 中的版本；
+- 流程：安装 Node 22 → `npm install --omit=dev` → `scripts/sync-version.mjs` 按版本同步 package.json / manifest / fnpack.json → `scripts/fetch-node.mjs` 下载内置 Linux Node → `scripts/fetch-fnpack.mjs` 从 fnnas-apps/fnpack 下载 Linux 版 fnpack → `npm run build` 打包；
+- 产物：自动创建/更新对应 `v<版本>` Release，上传 `subtitlecat.fpk` 与 `subtitlecat.fpk.sha256`，并写入大小与源码提交信息；
+- 本地 Windows 不受影响：仍可用 `set FNPACK=D:\lrc\tmp\uploads\fnpack.exe` 指定本地打包工具。
+
+发布新版本示例：
+
+~~~bash
+git tag v1.0.5
+git push origin v1.0.5
 ~~~
 
 开发时可用 `SC_DATA_DIR`、`SC_CONFIG_DIR` 指定数据与配置目录；`PORT` 指定端口。

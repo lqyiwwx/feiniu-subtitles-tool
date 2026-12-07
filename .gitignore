@@ -6,3 +6,5 @@ vendor/
 subtitlecat/app/server/
 *.log
 npm-debug.log*
+tools/fnpack
+tools/fnpack.exe
