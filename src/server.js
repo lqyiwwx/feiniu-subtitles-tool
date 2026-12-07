@@ -423,9 +423,18 @@ function resolvePublicDir() {
 }
 const pub = resolvePublicDir();
 console.log('[subtitlecat] static dir=' + pub);
+function sendIndex(req, res) {
+  var f = path.join(pub, 'index.html');
+  try {
+    var html = fs.readFileSync(f, 'utf8').replace(/__APP_VER__/g, APP_VERSION);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.send(html);
+  } catch (e) { res.sendFile(f); }
+}
+app.get(['/', '/app/subtitlecat', '/app/subtitlecat/', '/app/subtitlecat/*'], sendIndex);
 app.use(express.static(pub));
 app.use('/app/subtitlecat', express.static(pub));
-app.get(['/', '/app/subtitlecat', '/app/subtitlecat/*'], function (req, res) { res.sendFile(path.join(pub, 'index.html')); });
 app.use('/api', function (req, res) { res.status(404).json({ error: 'not found' }); });
 
 const server = app.listen(PORT, HOST, function () {
