@@ -15,13 +15,16 @@
       ],
       "categories": [
         "系统工具",
-        "媒体"
+        "影音娱乐"
       ],
       "icon_url": "https://cdn.jsdelivr.net/gh/lqyiwwx/feiniu-subtitles-tool@main/subtitlecat/app/ui/images/icon_256.png",
+      "maintainer": "YG",
+      "maintainer_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool",
+      "bug_report_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool/issues",
       "run_as": "package",
       "install_type": "",
       "is_docker": false,
-      "details_url": "https://github.com/lqyiwwx/feiniu-subtitles-tool",
+      "service_port": "8797",
       "releases": {
         "1.0.5": {
           "packages": {
