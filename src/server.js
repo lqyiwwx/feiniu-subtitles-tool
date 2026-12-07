@@ -71,7 +71,7 @@ async function runJob() {
     };
     saveScan(final);
     if (job.autoDownload) {
-      const max = Math.max(1, Number(job.maxDownload || 10));
+      const max = Math.max(1, Number(job.maxDownload || 10) === 5 ? 10 : Number(job.maxDownload || 10));
       let count = 0;
       for (const it of final.items) {
         if (it.hasChinese) continue;
@@ -399,7 +399,7 @@ async function scheduledTask(s) {
       appendAutoLog({ status: 'scan', root: root, total: result.total });
     }
     if (!s.autoDownload) return;
-    const max = Math.max(1, Number(s.maxDownload || 10));
+    const max = Math.max(1, Number(s.maxDownload || 10) === 5 ? 10 : Number(s.maxDownload || 10));
     const dlMode = s.downloadMode || 'most';
     let count = 0;
     const missing = result.items.filter(function (i) { return !i.hasChinese; });

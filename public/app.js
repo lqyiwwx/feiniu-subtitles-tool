@@ -116,12 +116,12 @@
     if ($('sch-time')) $('sch-time').value = s.time || '03:00';
     if ($('sch-autodl')) $('sch-autodl').checked = !!s.autoDownload;
     if ($('sch-dl-mode')) $('sch-dl-mode').value = s.downloadMode || 'most';
-    if ($('sch-max')) $('sch-max').value = s.maxDownload || 10;
+    if ($('sch-max')) $('sch-max').value = Number(s.maxDownload || 10) === 5 ? 10 : Number(s.maxDownload || 10);
     if ($('rt-enabled')) $('rt-enabled').checked = !!rt.enabled;
     if ($('rt-autodl')) $('rt-autodl').checked = rt.autoDownload !== false;
     if ($('rt-mode')) $('rt-mode').value = rt.watchMode || 'native';
     if ($('rt-dl-mode')) $('rt-dl-mode').value = rt.downloadMode || 'most';
-    if ($('rt-max')) $('rt-max').value = rt.maxDownload || 10;
+    if ($('rt-max')) $('rt-max').value = Number(rt.maxDownload || 10) === 5 ? 10 : Number(rt.maxDownload || 10);
     toggleSchMode();
     rootChecklist($('sch-roots'), s.roots || (s.root ? [s.root] : []));
     rootChecklist($('rt-roots'), rt.roots || []);
@@ -140,7 +140,7 @@
     api('/api/config', { method: 'POST', body: { realtime: r } }).then(function () { $('rt-result').textContent = '✅ 已保存（' + new Date().toLocaleTimeString() + '）'; toast('实时设置已保存'); }).catch(function (e) { $('rt-result').textContent = '保存失败：' + e.message; });
   }
 
-  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillScheduleFromCfg(); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; if ($('scan-dl-mode')) $('scan-dl-mode').value = state.scanCfg.downloadMode || 'most'; if ($('scan-max')) $('scan-max').value = state.scanCfg.maxDownload || 10; } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
+  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillScheduleFromCfg(); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; if ($('scan-dl-mode')) $('scan-dl-mode').value = state.scanCfg.downloadMode || 'most'; if ($('scan-max')) $('scan-max').value = Number(state.scanCfg.maxDownload || 10) === 5 ? 10 : Number(state.scanCfg.maxDownload || 10); } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
   function loadVersion() { var c = $('version-chip'); return api('/api/health').then(function (h) { state.version = h && h.version ? h.version : '未知'; if (c) { c.textContent = '当前版本：v' + state.version; c.className = 'chip version on'; } }).catch(function () { if (c) { c.textContent = '当前版本：未知'; c.className = 'chip version'; } }); }
   function renderRoots() {
     var el = $('roots'); if (!el) return;
