@@ -311,7 +311,7 @@ function handleBridge(req, res, u) {
     const age = Date.now() - Date.parse(lastMedia.at || 0);
     return sendJson(res, 200, { ok: true, ageMs: age, media: lastMedia });
   }
-  if (pathOnly === '/heartbeat' && req.method === 'POST') {
+  if ((pathOnly === '/heartbeat' || pathOnly === '/app/heartbeat') && req.method === 'POST') {
     let chunks = [];
     req.on('data', function (c) { chunks.push(c); });
     req.on('end', function () {
@@ -324,7 +324,7 @@ function handleBridge(req, res, u) {
     });
     return;
   }
-  if (pathOnly === '/heartbeat') {
+  if (pathOnly === '/heartbeat' || pathOnly === '/app/heartbeat') {
     try { return sendJson(res, 200, { ok: true, heartbeat: JSON.parse(fs.readFileSync(HEARTBEAT_FILE, 'utf8')) }); }
     catch (e) { return sendJson(res, 200, { ok: true, heartbeat: null }); }
   }
