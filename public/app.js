@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var BASE = location.pathname.indexOf('/app/subtitlecat') === 0 ? '/app/subtitlecat' : '';
-  var state = { roots: [], path: null, hint: '', scanItems: [], activeVideo: null, proxy: null, pollTimer: null, starTargets: {}, openRow: null, searchSnapshot: null };
+  var state = { roots: [], path: null, hint: '', scanItems: [], activeVideo: null, proxy: null, pollTimer: null, starTargets: {}, openRow: null, searchSnapshot: null, cfgCache: null, scanCfg: {}, version: '未知' };
 
   function api(path, opts) {
     opts = opts || {};
@@ -23,7 +23,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function $(id) { return document.getElementById(id); }
   function codeFromBase(b) { var m = b.match(/([A-Za-z]{2,10})[-_ ]?(\d{2,6})/); return m ? (m[1].toUpperCase() + '-' + m[2]) : b; }
-  function toast(msg, isErr) { var t = $('toast'); t.textContent = msg; t.className = 'toast' + (isErr ? ' err' : ''); clearTimeout(t._tm); t._tm = setTimeout(function () { t.className = 'toast hidden'; }, 3800); }
+  function toast(msg, isErr) { var t = $('toast'); if (!t) return; t.textContent = msg; t.className = 'toast' + (isErr ? ' err' : ''); clearTimeout(t._tm); t._tm = setTimeout(function () { t.className = 'toast hidden'; }, 3800); }
   function openModal(title) { $('modal-title').textContent = title; $('modal-body').innerHTML = ''; $('modal').classList.remove('hidden'); }
   function closeModal() { $('modal').classList.add('hidden'); }
   function volPath(p) { var s = String(p || '').replace(/\\/g, '/'); var m = s.match(/\/vol\d+(\/.*)?$/); return m ? m[0] : s; }
@@ -36,18 +36,39 @@
       document.body.removeChild(ta);
     });
   }
+
   var LANG_NAMES = {
-    en:'英文', zh:'中文', 'zh-cn':'中文简体', 'zh-tw':'中文繁体', 'zh-hk':'中文繁体', chs:'中文简体', cht:'中文繁体',
-    ja:'日文', ko:'韩文', fr:'法语', de:'德语', es:'西班牙语', it:'意大利语', pt:'葡萄牙语', ru:'俄语',
-    ar:'阿拉伯语', nl:'荷兰语', tr:'土耳其语', vi:'越南语', th:'泰语', id:'印尼语', hi:'印地语', 'pt-br':'葡萄牙语(巴西)'
+    en:'英语', zh:'中文', 'zh-cn':'中文简体', 'zh-tw':'中文繁体', 'zh-hk':'中文繁体', chs:'中文简体', cht:'中文繁体',
+    ja:'日语', ko:'韩语', fr:'法语', de:'德语', es:'西班牙语', it:'意大利语', pt:'葡萄牙语', ru:'俄语',
+    ar:'阿拉伯语', nl:'荷兰语', tr:'土耳其语', vi:'越南语', th:'泰语', id:'印尼语', hi:'印地语', 'pt-br':'葡萄牙语(巴西)',
+    cs:'捷克语', da:'丹麦语', fi:'芬兰语', el:'希腊语', he:'希伯来语', hu:'匈牙利语', is:'冰岛语', no:'挪威语', pl:'波兰语', ro:'罗马尼亚语', sk:'斯洛伐克语', sv:'瑞典语', uk:'乌克兰语',
+    bg:'保加利亚语', hr:'克罗地亚语', sr:'塞尔维亚语', sl:'斯洛文尼亚语', et:'爱沙尼亚语', lv:'拉脱维亚语', lt:'立陶宛语', ca:'加泰罗尼亚语', eu:'巴斯克语', ga:'爱尔兰语',
+    ms:'马来语', tl:'他加禄语', fa:'波斯语', ur:'乌尔都语', bn:'孟加拉语', ta:'泰米尔语', te:'泰卢固语', mr:'马拉地语', gu:'古吉拉特语', kn:'卡纳达语', ml:'马拉雅拉姆语',
+    sw:'斯瓦希里语', af:'南非荷兰语', sq:'阿尔巴尼亚语', mk:'马其顿语', bs:'波斯尼亚语', cy:'威尔士语', la:'拉丁语'
   };
+  function languageCN(tag, name) {
+    tag = String(tag || '').toLowerCase(); name = String(name || '').trim();
+    var cn = LANG_NAMES[tag] || '';
+    if (!cn && /chinese/i.test(name)) cn = /traditional|繁體|繁体/i.test(name) ? '中文繁体' : '中文简体';
+    if (!cn && /english/i.test(name)) cn = '英语';
+    if (!cn && /japanese/i.test(name)) cn = '日语';
+    if (!cn && /korean/i.test(name)) cn = '韩语';
+    if (!cn && /french/i.test(name)) cn = '法语';
+    if (!cn && /german/i.test(name)) cn = '德语';
+    if (!cn && /spanish/i.test(name)) cn = '西班牙语';
+    if (!cn && /portuguese/i.test(name)) cn = '葡萄牙语';
+    if (!cn && /russian/i.test(name)) cn = '俄语';
+    return cn;
+  }
   function langLabel(l) {
     var tag = String(l.tag || '').toLowerCase();
     var name = String(l.language || '').trim();
-    var cn = LANG_NAMES[tag] || '';
-    if (!cn && /chinese/i.test(name)) cn = /traditional/i.test(name) ? '中文繁体' : '中文简体';
-    return { tag: tag || '—', name: name || cn || '未知语言', cn: cn };
+    var cn = languageCN(tag, name);
+    var isZh = /^(zh|chs|cht)/i.test(tag) || /chinese|中文/i.test(name);
+    var isEn = /^en/i.test(tag) || /english|英语/i.test(name);
+    return { tag: tag || '未知', name: name || cn || '未知', cn: cn || '未知', isZh: !!isZh, isEn: !!isEn };
   }
+
   function updateChip(p) { var c = $('proxy-chip'); if (!c) return; if (!p || !p.type || p.type === 'none') { c.textContent = '代理：未设置'; c.className = 'chip'; } else { c.textContent = '代理：' + p.type + ' ' + (p.host || '') + ':' + (p.port || ''); c.className = 'chip on'; } }
   function fillProxy(p) { p = p || {}; $('px-type').value = p.type || 'none'; $('px-host').value = p.host || ''; $('px-port').value = p.port || ''; $('px-user').value = p.username || ''; $('px-pass').value = p.password || ''; updateChip(p); }
   function readProxy() { return { type: $('px-type').value, host: $('px-host').value.trim(), port: $('px-port').value.trim(), username: $('px-user').value.trim(), password: $('px-pass').value }; }
@@ -62,52 +83,73 @@
     }).catch(function (e) { el.textContent = '测试失败：' + e.message; });
   }
 
-  function fillSchedule(cfg) {
-    var s = cfg.schedule || {};
-    $('sch-enabled').checked = !!s.enabled;
-    $('sch-mode').value = s.realtime ? 'realtime' : (s.mode || 'daily');
-    if (!$('sch-mode').querySelector('option[value=realtime]')) {
-      var o = document.createElement('option'); o.value = 'realtime'; o.textContent = '实时检测新增'; $('sch-mode').appendChild(o);
-    }
-    $('sch-weekday').value = String(s.weekday || 0);
-    $('sch-monthday').value = s.monthday || 1;
-    $('sch-time').value = s.time || '03:00';
-    $('sch-autodl').checked = !!s.autoDownload;
-    $('sch-dl-mode').value = s.downloadMode || 'most';
-    $('sch-max').value = s.maxDownload || 5;
-    $('sch-realtime').checked = !!s.realtime;
-    toggleSchMode();
-    var sel = $('sch-root');
+  function rootChecklist(el, selected) {
+    if (!el) return;
+    selected = selected || [];
     var list = state.roots.slice();
-    (s.roots || []).forEach(function (p) { if (list.indexOf(p) === -1) list.push(p); });
-    if (s.root && list.indexOf(s.root) === -1) list.push(s.root);
-    sel.innerHTML = '<option value="">（默认第一个授权目录）</option>' + list.map(function (p) { return '<option value="' + esc(p) + '"' + (p === s.root ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('');
+    selected.forEach(function (p) { if (list.indexOf(p) === -1) list.push(p); });
+    el.innerHTML = list.length ? list.map(function (p) {
+      return '<label class="check rootcheck"><input type="checkbox" value="' + esc(p) + '"' + (selected.indexOf(p) !== -1 ? ' checked' : '') + '> <span>' + esc(p) + '</span></label>';
+    }).join('') : '<div class="empty">尚未授权任何目录，请到飞牛应用设置里授权影片文件夹。</div>';
   }
+  function checkedRoots(el) {
+    var out = [];
+    if (!el) return out;
+    var boxes = el.querySelectorAll('input[type=checkbox]');
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) out.push(boxes[i].value);
+    return out;
+  }
+  function scheduleMode() { return $('sch-mode') ? $('sch-mode').value : 'daily'; }
   function toggleSchMode() {
-    var m = $('sch-realtime').checked ? 'realtime' : $('sch-mode').value;
-    $('sch-weekday-wrap').classList.toggle('hidden', m !== 'weekly');
-    $('sch-monthday-wrap').classList.toggle('hidden', m !== 'monthly');
-    $('sch-time').parentNode.classList.toggle('hidden', m === 'realtime');
+    var m = scheduleMode();
+    if ($('sch-weekday-wrap')) $('sch-weekday-wrap').classList.toggle('hidden', m !== 'weekly');
+    if ($('sch-monthday-wrap')) $('sch-monthday-wrap').classList.toggle('hidden', m !== 'monthly');
+  }
+  function fillScheduleFromCfg() {
+    var cfg = state.cfgCache || {};
+    var s = cfg.schedule || {};
+    var rt = cfg.realtime || {};
+    if ($('sch-enabled')) $('sch-enabled').checked = !!s.enabled;
+    if ($('sch-mode')) $('sch-mode').value = s.mode || 'daily';
+    if ($('sch-weekday')) $('sch-weekday').value = String(s.weekday || 0);
+    if ($('sch-monthday')) $('sch-monthday').value = s.monthday || 1;
+    if ($('sch-time')) $('sch-time').value = s.time || '03:00';
+    if ($('sch-autodl')) $('sch-autodl').checked = !!s.autoDownload;
+    if ($('sch-dl-mode')) $('sch-dl-mode').value = s.downloadMode || 'most';
+    if ($('sch-max')) $('sch-max').value = s.maxDownload || 5;
+    if ($('rt-enabled')) $('rt-enabled').checked = !!rt.enabled;
+    if ($('rt-dl-mode')) $('rt-dl-mode').value = rt.downloadMode || 'most';
+    if ($('rt-max')) $('rt-max').value = rt.maxDownload || 5;
+    toggleSchMode();
+    rootChecklist($('sch-roots'), s.roots || (s.root ? [s.root] : []));
+    rootChecklist($('rt-roots'), rt.roots || []);
   }
   function saveSchedule() {
-    var s = { enabled: $('sch-enabled').checked, mode: $('sch-realtime').checked ? 'realtime' : $('sch-mode').value,
-      realtime: $('sch-realtime').checked, time: $('sch-time').value, weekday: Number($('sch-weekday').value), monthday: Number($('sch-monthday').value),
-      root: $('sch-root').value, roots: $('sch-root').value ? [$('sch-root').value] : [], autoDownload: $('sch-autodl').checked,
-      downloadMode: $('sch-dl-mode').value, maxDownload: Number($('sch-max').value) };
+    var roots = checkedRoots($('sch-roots'));
+    if (!roots.length) { $('sch-result').textContent = '请至少选择一个扫描目录'; toast('请至少选择一个扫描目录', true); return; }
+    var s = { enabled: $('sch-enabled').checked, mode: scheduleMode(), time: $('sch-time').value, weekday: Number($('sch-weekday').value), monthday: Number($('sch-monthday').value),
+      roots: roots, root: roots[0], autoDownload: $('sch-autodl').checked, downloadMode: $('sch-dl-mode').value, maxDownload: Number($('sch-max').value) };
     api('/api/config', { method: 'POST', body: { schedule: s } }).then(function () { $('sch-result').textContent = '✅ 已保存（' + new Date().toLocaleTimeString() + '）'; toast('定时设置已保存'); }).catch(function (e) { $('sch-result').textContent = '保存失败：' + e.message; });
   }
+  function saveRealtime() {
+    var roots = checkedRoots($('rt-roots'));
+    if (!roots.length) { $('rt-result').textContent = '请至少选择一个检测目录'; toast('请至少选择一个检测目录', true); return; }
+    var r = { enabled: $('rt-enabled').checked, roots: roots, autoDownload: true, downloadMode: $('rt-dl-mode').value, maxDownload: Number($('rt-max').value) };
+    api('/api/config', { method: 'POST', body: { realtime: r } }).then(function () { $('rt-result').textContent = '✅ 已保存（' + new Date().toLocaleTimeString() + '）'; toast('实时设置已保存'); }).catch(function (e) { $('rt-result').textContent = '保存失败：' + e.message; });
+  }
 
-  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillSchedule(cfg); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; $('scan-dl-mode').value = state.scanCfg.downloadMode || 'most'; } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
+  function loadConfig() { return api('/api/config').then(function (cfg) { state.cfgCache = cfg; state.proxy = cfg.proxy; fillProxy(cfg.proxy); fillScheduleFromCfg(); state.scanCfg = cfg.scan || {}; if ($('scan-autodl')) { $('scan-autodl').checked = !!state.scanCfg.autoDownload; if ($('scan-dl-mode')) $('scan-dl-mode').value = state.scanCfg.downloadMode || 'most'; } }).catch(function (e) { updateChip(null); toast('配置加载失败：' + e.message, true); }); }
   function loadVersion() { var c = $('version-chip'); return api('/api/health').then(function (h) { state.version = h && h.version ? h.version : '未知'; if (c) { c.textContent = '当前版本：v' + state.version; c.className = 'chip version on'; } }).catch(function () { if (c) { c.textContent = '当前版本：未知'; c.className = 'chip version'; } }); }
   function renderRoots() {
     var el = $('roots'); if (!el) return;
     el.innerHTML = state.roots.length ? state.roots.map(function (p) { return '<button class="rootchip' + (p === state.path ? ' active' : '') + '" data-action="pick-root" data-path="' + esc(p) + '">📁 ' + esc(p) + '</button>'; }).join('') : '<div class="empty">' + esc(state.hint || '尚未授权任何目录，请到飞牛应用设置里授权影片文件夹。') + '</div>';
-    var sel = $('sch-root'); if (sel) { var v = sel.value; sel.innerHTML = '<option value="">（默认第一个授权目录）</option>' + state.roots.map(function (p) { return '<option value="' + esc(p) + '">' + esc(p) + '</option>'; }).join(''); sel.value = v; }
+    fillScheduleFromCfg();
   }
-  function loadRoots() { return api('/api/roots').then(function (r) { state.roots = r.roots || []; state.hint = r.hint || ''; if (!state.path && state.roots.length) state.path = state.roots[0]; renderRoots(); if (state.cfgLoaded) fillSchedule(state.cfg); }).catch(function (e) { state.roots = []; renderRoots(); toast('目录加载失败：' + e.message, true); }); }
+  function loadRoots() { return api('/api/roots').then(function (r) { state.roots = r.roots || []; state.hint = r.hint || ''; if (!state.path && state.roots.length) state.path = state.roots[0]; renderRoots(); }).catch(function (e) { state.roots = []; renderRoots(); toast('目录加载失败：' + e.message, true); }); }
 
   function setScanButton(s) {
     var b = $('btn-scan'), stop = $('btn-stop');
+    if (!b) return;
     if (s.state === 'scanning') { b.textContent = '⏸ 暂停扫描'; b.className = 'warn'; stop.classList.remove('hidden'); }
     else if (s.state === 'paused') { b.textContent = '▶ 继续扫描'; b.className = 'primary'; stop.classList.remove('hidden'); }
     else if (s.state === 'done' || s.state === 'stopped') { b.textContent = '↻ 重新扫描'; b.className = 'primary'; stop.classList.add('hidden'); }
@@ -191,24 +233,29 @@
       var star = r.downloaded ? '<button class="ghost sm star' + (r.starred ? ' on' : '') + '" data-action="star" data-id="' + esc(r.downloadedId || '') + '" data-file="' + esc(r.downloadedFile || '') + '" data-star="' + (r.starred ? '0' : '1') + '" title="' + (r.starred ? '取消精品标记' : '标记为精品字幕') + '">' + (r.starred ? '★' : '☆') + '</button>' : '';
       var key = 's' + i; state.starTargets[key] = { id: r.downloadedId || '', file: r.downloadedFile || '' };
       var href = r.url || ('https://www.subtitlecat.com/' + r.href);
+      var open = state.openRow === i;
       return '<div class="result"><div class="r-main"><div class="r-name"><a class="orig-link" href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(r.name || r.sourceName || 'SubtitleCat 字幕') + ' ↗</a> ' + dl + ' ' + vote + '</div><div class="r-meta">' + meta + '</div>' + dlMeta + '</div>' +
-        '<div class="r-actions">' + star + '<button class="ghost sm" data-action="lang-toggle" data-row="' + i + '">▼ 选语言</button><button class="primary sm" data-action="dl-cn" data-href="' + esc(r.href) + '" data-name="' + esc(r.name) + '">下载中文</button></div>' +
-        '<div class="lang-drop hidden" id="lang-row-' + i + '"></div></div>';
+        '<div class="r-actions">' + star + '<button class="ghost sm lang-toggle' + (open ? ' open' : '') + '" data-action="lang-toggle" data-row="' + i + '">' + (open ? '▲ 收起语言' : '▼ 选语言') + '</button><button class="primary sm" data-action="dl-cn" data-href="' + esc(r.href) + '" data-name="' + esc(r.name) + '">下载中文</button></div>' +
+        '<div class="lang-drop' + (open ? '' : ' hidden') + '" id="lang-row-' + i + '"></div></div>';
     }).join('');
   }
   function toggleLangRow(i) {
     var el = $('lang-row-' + i); if (!el) return;
-    if (!el.classList.contains('hidden')) { el.classList.add('hidden'); state.openRow = null; return; }
+    if (!el.classList.contains('hidden')) { el.classList.add('hidden'); state.openRow = null; renderResults(state.searchSnapshot || []); return; }
     if (state.openRow != null) { var old = $('lang-row-' + state.openRow); if (old) old.classList.add('hidden'); }
-    state.openRow = i; el.classList.remove('hidden');
+    state.openRow = i; renderResults(state.searchSnapshot || []);
+    el = $('lang-row-' + i); if (!el) return;
     if (el.dataset.loaded === '1') return;
     el.innerHTML = '<div class="muted">加载语言…</div>'; el.dataset.loaded = '1';
     var r = state.searchSnapshot && state.searchSnapshot[i];
     api('/api/detail', { method: 'POST', body: { href: r.href } }).then(function (d) {
       var items = (d.languages || []).map(function (l) {
         var lb = langLabel(l);
-        var label = lb.cn ? (lb.tag + ' ' + lb.cn) : lb.tag;
-        return '<button class="langcard" data-action="dl-lang" data-href="' + esc(r.href) + '" data-tag="' + esc(l.tag) + '" title="点击下载 ' + esc(label) + '">' + esc(label) + '</button>';
+        var cls = 'langcard' + (lb.isZh ? ' zh' : '') + (lb.isEn ? ' en' : '');
+        var label = '<span class="langcode">' + esc(lb.tag) + '</span><span class="langname">' + esc(lb.cn) + '</span>';
+        if (lb.isZh) label += '<span class="tag ok">中文</span>';
+        if (lb.isEn) label += '<span class="tag q">英文</span>';
+        return '<button class="' + cls + '" data-action="dl-lang" data-href="' + esc(r.href) + '" data-tag="' + esc(l.tag) + '" title="点击下载 ' + esc(lb.tag + ' ' + lb.cn) + '">' + label + '</button>';
       }).join('');
       el.innerHTML = '<div class="lang-grid">' + (items || '<div class="empty">无可用下载语言</div>') + '</div>';
     }).catch(function (e) { el.innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; });
@@ -225,11 +272,11 @@
     var url = (src && (src.url || (src.href ? 'https://www.subtitlecat.com/' + String(src.href).replace(/^\//, '') : ''))) || (h && h.pageUrl) || '';
     var nm = srcName ? (url ? '<a class="orig-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(srcName) + ' ↗</a>' : esc(srcName)) : '<span class="muted">' + esc((loc && loc.name) || (h && h.fileName) || '') + '</span>';
     var lang = (loc && loc.lang) || (h && h.langTag) || '';
-    var cn = (loc && loc.isChinese) || (h && /^zh/i.test(String(h.langTag || '')));
+    var cn = languageCN(lang, (h && h.language) || '');
     var size = (loc && loc.size != null) ? loc.size : (h && h.bytes);
     var time = h && h.time;
     var starred = (loc && loc.star) || (h && h.star);
-    var tag = cn ? '<span class="tag ok">中文</span>' : '<span class="tag">' + esc(lang || '未知') + '</span>';
+    var tag = cn ? '<span class="tag ok">' + esc(cn) + '</span>' : '<span class="tag">未知</span>';
     var origin = h ? (h.auto ? '<span class="tag q">定时下载</span>' : '<span class="tag ok">手动下载</span>') : '<span class="tag">本地</span>';
     var meta = [size != null ? ('大小 ' + fmtSize(size)) : '', time ? ('下载 ' + fmtTime(time)) : '', loc && loc.name ? ('本地文件：' + esc(loc.name)) : ''].filter(Boolean).join(' · ');
     var rename = loc && sa && !/\.(zh|zh-cn|zh-tw)(\.\d+)?\./i.test(loc.name) ? '<button class="ghost sm" data-action="rename" data-file="' + esc(loc.name) + '">重命名为规范名</button>' : '';
@@ -297,11 +344,11 @@
   }
 
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest ? ev.target.closest('[data-action]') : null;
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null;
     if (!t) return;
     var a = t.getAttribute('data-action');
     if (a === 'copy-path') { var p = t.getAttribute('data-path') || ''; copyText(p).then(function () { toast('已复制路径：' + p); }).catch(function () { toast('复制失败：' + p, true); }); }
-    else if (a === 'pick-root') { state.path = t.getAttribute('data-path'); renderRoots(); var sel = $('sch-root'); if (sel) sel.value = state.path || ''; }
+    else if (a === 'pick-root') { state.path = t.getAttribute('data-path'); renderRoots(); }
     else if (a === 'search-scan') { var idx = parseInt(t.getAttribute('data-idx'), 10); var sv = state.scanItems[idx]; if (sv) openSearchFor(sv); }
     else if (a === 'subtitle-list') { var i2 = parseInt(t.getAttribute('data-idx'), 10); var sv2 = state.scanItems[i2]; if (sv2) openSubtitleList(sv2); }
     else if (a === 'do-search') { doSearch($('q-input').value.trim()); }
@@ -311,18 +358,32 @@
     else if (a === 'star') { doStar(t.getAttribute('data-id'), t.getAttribute('data-file'), t.getAttribute('data-star') !== '0'); }
     else if (a === 'rename') { doRename(t.getAttribute('data-file')); }
   });
-  document.addEventListener('contextmenu', function (ev) { var t = ev.target.closest ? ev.target.closest('[data-action]') : null; if (t && (t.getAttribute('data-action') === 'copy-path' || t.getAttribute('data-action') === 'star')) ev.preventDefault(); });
-  document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.remove('active'); }); b.classList.add('active'); var name = b.getAttribute('data-tab'); document.querySelectorAll('.view').forEach(function (v) { v.classList.add('hidden'); }); $('view-' + name).classList.remove('hidden'); if (name === 'history') loadHistory(); }); });
+  document.addEventListener('contextmenu', function (ev) { var t = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null; if (t && (t.getAttribute('data-action') === 'copy-path' || t.getAttribute('data-action') === 'star')) ev.preventDefault(); });
+  function each(list, fn) { for (var i = 0; i < list.length; i++) fn(list[i]); }
+  each(document.querySelectorAll('.tabs button'), function (b) { b.addEventListener('click', function () { each(document.querySelectorAll('.tabs button'), function (x) { x.classList.remove('active'); }); b.classList.add('active'); var name = b.getAttribute('data-tab'); each(document.querySelectorAll('.view'), function (v) { v.classList.add('hidden'); }); $('view-' + name).classList.remove('hidden'); if (name === 'history') loadHistory(); }); });
   $('btn-scan').addEventListener('click', toggleScan);
   $('btn-stop').addEventListener('click', stopScan);
-  $('sch-mode').addEventListener('change', toggleSchMode);
-  $('sch-realtime').addEventListener('change', toggleSchMode);
-  $('btn-save-schedule').addEventListener('click', saveSchedule);
+  if ($('sch-mode')) $('sch-mode').addEventListener('change', toggleSchMode);
+  if ($('btn-save-schedule')) $('btn-save-schedule').addEventListener('click', saveSchedule);
+  if ($('btn-save-realtime')) $('btn-save-realtime').addEventListener('click', saveRealtime);
   $('px-type').addEventListener('change', function () { updateChip(readProxy()); });
   $('btn-save-proxy').addEventListener('click', saveProxy);
   $('btn-test-proxy').addEventListener('click', testProxy);
   $('btn-refresh-history').addEventListener('click', loadHistory);
   $('modal-close').addEventListener('click', closeModal);
   $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
-  Promise.allSettled([loadConfig().then(function () { state.cfgLoaded = true; if (state.roots.length) fillSchedule(state.cfgCache); }), loadVersion(), loadRoots().then(function () { if (state.cfgLoaded) fillSchedule(state.cfgCache); }), loadScanResult()]).then(pollScan);
+
+  // ES5-safe init: every loader is isolated; a single failure must not freeze the whole page.
+  function safe(name, fn) { try { var p = fn(); if (p && p.then) return p.catch(function (e) { console.log(name + ' failed', e); }); return p; } catch (e) { console.log(name + ' threw', e); } }
+  var jobs = [
+    safe('config', loadConfig),
+    safe('version', loadVersion),
+    safe('roots', loadRoots),
+    safe('scan', loadScanResult)
+  ];
+  var done = 0;
+  function after() { done++; if (done >= jobs.length) { try { pollScan(); } catch (e) {} } }
+  for (var ji = 0; ji < jobs.length; ji++) {
+    (function (p) { if (p && p.then) p.then(after, after); else after(); })(jobs[ji]);
+  }
 })();

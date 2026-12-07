@@ -44,7 +44,8 @@
 
   <section id="view-settings" class="view hidden">
     <div class="card">
-      <div class="card-title">定时扫描与自动下载</div>
+      <div class="card-title">定时扫描</div>
+      <p class="list-tip">按天/周/月定时扫描指定目录，可自动下载字幕。扫描目录必须自行选择，不设默认。</p>
       <div class="form">
         <label class="check"><input type="checkbox" id="sch-enabled"> 启用定时扫描</label>
         <label>周期
@@ -59,18 +60,38 @@
         </label>
         <label id="sch-monthday-wrap" class="hidden">每月几号 <input id="sch-monthday" type="number" min="1" max="31" value="1"></label>
         <label>时间 <input id="sch-time" type="time" value="03:00"></label>
-        <label>扫描目录 <select id="sch-root"></select></label>
-        <label class="check"><input type="checkbox" id="sch-realtime"> 实时检测新增影片并自动下载</label>
+      </div>
+      <div class="sub-title">扫描目录（可多选）</div>
+      <div id="sch-roots" class="rootchecks"></div>
+      <div class="form" style="margin-top:12px">
+        <label class="check"><input type="checkbox" id="sch-autodl"> 扫描完成自动下载字幕</label>
         <label>自动下载策略 <select id="sch-dl-mode">
           <option value="all">下载全部字幕</option>
           <option value="most">下载量最多的字幕</option>
           <option value="upmost">👍 且下载量最多</option>
         </select></label>
-        <label class="check"><input type="checkbox" id="sch-autodl"> 扫描完成自动下载字幕</label>
         <label>最多下载 <input id="sch-max" type="number" min="1" max="50" value="5"></label>
       </div>
       <div class="row wrap" style="margin-top:14px"><button id="btn-save-schedule" class="primary">保存定时设置</button><span id="sch-result" class="muted"></span></div>
     </div>
+
+    <div class="card">
+      <div class="card-title">实时检测新增影片</div>
+      <p class="list-tip">每 20 秒检测一次目录下的新增影片，发现后按策略自动下载。与定时扫描独立开关。</p>
+      <div class="form">
+        <label class="check"><input type="checkbox" id="rt-enabled"> 启用实时检测</label>
+        <label>自动下载策略 <select id="rt-dl-mode">
+          <option value="all">下载全部字幕</option>
+          <option value="most">下载量最多的字幕</option>
+          <option value="upmost">👍 且下载量最多</option>
+        </select></label>
+        <label>最多下载 <input id="rt-max" type="number" min="1" max="50" value="5"></label>
+      </div>
+      <div class="sub-title">检测目录（可多选）</div>
+      <div id="rt-roots" class="rootchecks"></div>
+      <div class="row wrap" style="margin-top:14px"><button id="btn-save-realtime" class="primary">保存实时设置</button><span id="rt-result" class="muted"></span></div>
+    </div>
+
     <div class="card">
       <div class="card-title">代理设置</div>
       <div class="form">

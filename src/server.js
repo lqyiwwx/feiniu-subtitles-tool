@@ -318,9 +318,10 @@ function rootList(s) {
   const cfg = loadConfig();
   const arr = [];
   function push(p) { p = String(p || '').trim(); if (p && arr.indexOf(p) === -1 && fs.existsSync(p) && fs.statSync(p).isDirectory() && isUnderAllowed(p)) arr.push(p); }
-  if (s && Array.isArray(s.roots)) s.roots.forEach(push); else if (cfg.schedule && Array.isArray(cfg.schedule.roots)) cfg.schedule.roots.forEach(push);
-  if (s && s.root) push(s.root);
-  getAllowedRoots().forEach(push);
+  if (s && Array.isArray(s.roots)) s.roots.forEach(push);
+  else if (s && s.root) push(s.root);
+  else if (cfg.schedule && Array.isArray(cfg.schedule.roots)) cfg.schedule.roots.forEach(push);
+  else getAllowedRoots().forEach(push);
   return arr;
 }
 function snapshotRoots(roots) {
