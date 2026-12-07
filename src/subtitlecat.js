@@ -24,8 +24,15 @@ function parseSearch(html) {
     const langMatch = joined.match(/(\d+)\s*languages?/i);
     const tdText = $tr.find('td').first().text().trim();
     const tf = /translated from\s+([^)]+?)\)?\s*$/i.exec(tdText);
+    const starCell = $tr.find('td.sub-table__stars').first();
+    const starText = starCell.text().trim();
+    const starTitle = starCell.find('span').attr('title') || '';
+    let vote = '';
+    if (/👍|good/i.test(starText + ' ' + starTitle)) vote = 'up';
+    else if (/👎|bad/i.test(starText + ' ' + starTitle)) vote = 'down';
     rows.push({
       name: name, href: href, url: abs(href),
+      vote: vote, voteTitle: starTitle || starText,
       size: sizeMatch ? sizeMatch[1] : '',
       downloads: dlMatch ? parseInt(dlMatch[1].replace(/,/g, ''), 10) : null,
       languages: langMatch ? parseInt(langMatch[1], 10) : null,
@@ -61,6 +68,7 @@ export async function searchAll(input, proxy) {
         if (seen.has(row.href)) {
           const e = seen.get(row.href);
           if (e.queries.indexOf(q) === -1) e.queries.push(q);
+          if (!e.vote && row.vote) { e.vote = row.vote; e.voteTitle = row.voteTitle; }
         } else {
           const cloned = Object.assign({}, row);
           cloned.queries = [q];

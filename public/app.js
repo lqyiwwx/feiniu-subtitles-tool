@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var BASE = location.pathname.indexOf('/app/subtitlecat') === 0 ? '/app/subtitlecat' : '';
-  var state = { roots: [], path: null, hint: '', scanItems: [], activeVideo: null, proxy: null, pollTimer: null, lpTimer: null, lpFired: false };
+  var state = { roots: [], path: null, hint: '', scanItems: [], activeVideo: null, proxy: null, pollTimer: null, lpTimer: null, lpFired: false, starTargets: {} };
 
   function api(path, opts) {
     opts = opts || {};
@@ -35,6 +35,18 @@
       try { document.execCommand('copy'); res(); } catch (e) { rej(e); }
       document.body.removeChild(ta);
     });
+  }
+  var LANG_NAMES = {
+    en:'英文', zh:'中文', 'zh-cn':'中文简体', 'zh-tw':'中文繁体', 'zh-hk':'中文繁体', chs:'中文简体', cht:'中文繁体',
+    ja:'日文', ko:'韩文', fr:'法语', de:'德语', es:'西班牙语', it:'意大利语', pt:'葡萄牙语', ru:'俄语',
+    ar:'阿拉伯语', nl:'荷兰语', tr:'土耳其语', vi:'越南语', th:'泰语', id:'印尼语', hi:'印地语', 'pt-br':'葡萄牙语(巴西)'
+  };
+  function langLabel(l) {
+    var tag = String(l.tag || '').toLowerCase();
+    var name = String(l.language || '').trim();
+    var cn = LANG_NAMES[tag] || '';
+    if (!cn && /chinese/i.test(name)) cn = /traditional/i.test(name) ? '中文繁体' : '中文简体';
+    return { tag: tag || '—', name: name || cn || '未知语言', cn: cn };
   }
 
   function updateChip(p) { var c = $('proxy-chip'); if (!c) return; if (!p || !p.type || p.type === 'none') { c.textContent = '代理：未设置'; c.className = 'chip'; } else { c.textContent = '代理：' + p.type + ' ' + (p.host || '') + ':' + (p.port || ''); c.className = 'chip on'; } }
@@ -179,12 +191,15 @@
   }
   function renderResults(list) {
     if (!list.length) { $('search-results').innerHTML = '<div class="empty">没有找到字幕</div>'; return; }
-    $('search-results').innerHTML = list.map(function (r) {
-      var qs = (r.queries || []).map(function (q) { return '<span class="tag q">' + esc(q) + '</span>'; }).join(' ');
+    $('search-results').innerHTML = list.map(function (r, i) {
       var meta = [r.size, r.downloads != null ? (r.downloads + ' 下载') : '', r.languages != null ? (r.languages + ' 语言') : ''].filter(Boolean).map(esc).join(' · ');
       var dl = r.downloaded ? '<span class="tag ok">已下载</span>' : '';
-      return '<div class="result"><div class="r-main"><div class="r-name">' + esc(r.name) + ' ' + dl + '</div><div class="r-meta">' + meta + '</div><div class="r-q">' + qs + '</div></div>' +
-        '<div class="r-actions"><button class="ghost sm" data-action="detail" data-href="' + esc(r.href) + '">语言</button><button class="primary sm" data-action="dl-cn" data-href="' + esc(r.href) + '" data-name="' + esc(r.name) + '">下载中文</button></div></div>';
+      var vote = r.vote === 'up' ? '<span class="tag ok" title="' + esc(r.voteTitle || '用户好评') + '">👍 好评</span>' : (r.vote === 'down' ? '<span class="tag no" title="' + esc(r.voteTitle || '用户差评') + '">👎 差评</span>' : '');
+      var dlMeta = r.downloaded ? '<div class="r-meta dl-meta">本地文件：' + esc(r.downloadedFile || '—') + '</div><div class="r-meta dl-meta">下载时间：' + esc(fmtTime(r.downloadedTime) || '—') + '</div>' : '';
+      var star = r.downloaded ? '<button class="ghost sm star' + (r.starred ? ' on' : '') + '" data-action="star" data-id="' + esc(r.downloadedId || '') + '" data-file="' + esc(r.downloadedFile || '') + '" data-star="' + (r.starred ? '0' : '1') + '" title="' + (r.starred ? '取消精品标记' : '标记为精品字幕') + '">' + (r.starred ? '★' : '☆') + '</button>' : '';
+      var key = 's' + i; state.starTargets[key] = { id: r.downloadedId || '', file: r.downloadedFile || '' };
+      return '<div class="result"><div class="r-main"><div class="r-name"><a class="orig-link" href="' + esc(r.url || ('https://www.subtitlecat.com/' + r.href)) + '" target="_blank" rel="noopener">' + esc(r.name || r.sourceName || 'SubtitleCat 字幕') + ' ↗</a> ' + dl + ' ' + vote + '</div><div class="r-meta">' + meta + '</div>' + dlMeta + '</div>' +
+        '<div class="r-actions">' + star + '<button class="ghost sm" data-action="detail" data-href="' + esc(r.href) + '">选语言</button><button class="primary sm" data-action="dl-cn" data-href="' + esc(r.href) + '" data-name="' + esc(r.name) + '">下载中文</button></div></div>';
     }).join('');
   }
   function showDetail(href) {
@@ -193,26 +208,32 @@
     dst.innerHTML = '<div class="muted">加载语言…</div>';
     api('/api/detail', { method: 'POST', body: { href: href } }).then(function (d) {
       var items = (d.languages || []).map(function (l) {
-        var cn = l.isChinese ? ' <span class="tag ok">中文</span>' : '';
-        return '<div class="langrow"><span>' + esc(l.language || l.tag || '未知') + cn + '</span><button class="ghost sm" data-action="dl-lang" data-href="' + esc(href) + '" data-tag="' + esc(l.tag) + '">下载此语言</button></div>';
+        var lb = langLabel(l);
+        var cn = lb.cn ? '<span class="tag ok">' + esc(lb.cn) + '</span>' : '';
+        return '<button class="langcard" data-action="dl-lang" data-href="' + esc(href) + '" data-tag="' + esc(l.tag) + '" title="点击下载 ' + esc(lb.cn || lb.name) + '"><span class="langcode">' + esc(lb.tag) + '</span><span class="langname">' + esc(lb.name) + '</span>' + cn + '</button>';
       }).join('');
-      dst.innerHTML = '<div class="detail-title">' + esc(d.title || '') + ' · 可选语言</div>' + (items || '<div class="empty">无可用下载语言</div>') + '<button class="ghost sm" data-action="close-detail" style="margin-top:10px">收起</button>';
+      dst.innerHTML = '<div class="detail-title">' + esc(d.title || '') + ' · 点语言即下载</div><div class="lang-grid">' + (items || '<div class="empty">无可用下载语言</div>') + '</div><button class="ghost sm" data-action="close-detail" style="margin-top:10px">收起</button>';
     }).catch(function (e) { dst.innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; });
   }
   function fmtSize(n) { n = Number(n || 0); if (!n) return '—'; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
   function fmtTime(t) { if (!t) return ''; try { return new Date(t).toLocaleString(); } catch (e) { return ''; } }
+  function starButton(h) {
+    if (!h || !h.id) return '';
+    return '<button class="ghost sm star' + (h.star ? ' on' : '') + '" data-action="star" data-id="' + esc(h.id) + '" data-file="' + esc(h.fileName || '') + '" data-star="' + (h.star ? '0' : '1') + '" title="' + (h.star ? '取消精品标记' : '标记为精品字幕') + '">' + (h.star ? '★' : '☆') + '</button>';
+  }
   function subRow(h, loc) {
     var name = (loc && loc.name) || (h && h.fileName) || '';
     var lang = (loc && loc.lang) || (h && h.langTag) || '';
     var cn = (loc && loc.isChinese) || (h && /^zh/i.test(String(h.langTag || '')));
     var size = (loc && loc.size != null) ? loc.size : (h && h.bytes);
     var time = h && h.time;
+    var starred = (loc && loc.star) || (h && h.star);
     var tag = cn ? '<span class="tag ok">中文</span>' : '<span class="tag">' + esc(lang || '未知') + '</span>';
     var origin = h ? (h.auto ? '<span class="tag q">定时下载</span>' : '<span class="tag ok">手动下载</span>') : '<span class="tag">本地</span>';
     var meta = [size != null ? ('大小 ' + fmtSize(size)) : '', time ? ('下载 ' + fmtTime(time)) : ''].filter(Boolean).map(esc).join(' · ');
-    var link = h && h.pageUrl ? '<a href="' + esc(h.pageUrl) + '" target="_blank" rel="noopener">SubtitleCat 原页 ↗</a>' : '';
+    var nm = h && h.pageUrl ? '<a class="orig-link" href="' + esc(h.pageUrl) + '" target="_blank" rel="noopener">' + esc(name) + ' ↗</a>' : esc(name);
     var rename = loc && !/\.(zh|zh-cn|zh-tw)\./i.test(loc.name) ? '<button class="ghost sm" data-action="rename" data-file="' + esc(loc.name) + '">重命名为规范名</button>' : '';
-    return '<div class="result"><div class="r-main"><div class="r-name">' + esc(name) + ' ' + tag + ' ' + origin + '</div><div class="r-meta">' + meta + '</div><div class="r-q">' + link + '</div></div><div class="r-actions">' + rename + '</div></div>';
+    return '<div class="result"><div class="r-main"><div class="r-name">' + nm + ' ' + (starred ? '<span class="tag star-tag">★ 精品</span>' : '') + ' ' + tag + ' ' + origin + '</div><div class="r-meta">' + meta + '</div></div><div class="r-actions">' + starButton(h) + rename + '</div></div>';
   }
   function openSubtitleList(v) {
     state.activeVideo = v;
@@ -227,7 +248,7 @@
         rows.push(subRow(h, li >= 0 ? locals[li] : null));
       });
       locals.forEach(function (s, i) { if (!used[i]) rows.push(subRow(null, s)); });
-      $('modal-body').innerHTML = rows.length ? ('<div class="list-tip">一条字幕一行；本地文件与已下载记录自动合并</div>' + rows.join('')) : '<div class="empty">暂无字幕，点字幕状态旁按钮搜索并下载</div>';
+      $('modal-body').innerHTML = rows.length ? ('<div class="list-tip">一条字幕一行；本地文件与已下载记录自动合并；☆ 加精品标记</div>' + rows.join('')) : '<div class="empty">暂无字幕，点字幕状态旁按钮搜索并下载</div>';
     }).catch(function (e) { $('modal-body').innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; });
   }
   function doDownload(href, tag, name) {
@@ -247,12 +268,25 @@
       toast(r.unchanged ? '已是规范名' : ('已重命名 → ' + r.to)); openSubtitleList(av); loadScanResult();
     }).catch(function (e) { toast('重命名失败：' + e.message, true); });
   }
+  function doStar(id, file, wantStar) {
+    var av = state.activeVideo; if (!av) return;
+    api('/api/star', { method: 'POST', body: { dir: av.dir, id: id, file: file, star: wantStar !== false } }).then(function (r) {
+      toast(r.star ? ('★ 已标记精品：' + r.fileName) : ('☆ 已取消精品：' + r.fileName));
+      var modal = $('modal');
+      if (!modal.classList.contains('hidden')) {
+        var title = $('modal-title').textContent || '';
+        if (title.indexOf('搜索字幕') === 0) { if (state.activeVideo) openSearchFor(state.activeVideo); }
+        else if (state.activeVideo) openSubtitleList(state.activeVideo);
+      }
+      loadScanResult(); loadHistory();
+    }).catch(function (e) { toast('标记失败：' + e.message, true); });
+  }
 
   function loadHistory() {
     Promise.all([api('/api/history'), api('/api/autolog')]).then(function (rs) {
       var items = rs[0].items || [];
       $('history-table').innerHTML = items.length ? '<table class="tbl"><thead><tr><th>时间</th><th>影片</th><th>字幕文件</th><th>语言</th><th>来源</th></tr></thead><tbody>' + items.map(function (h) {
-        return '<tr><td data-label="时间">' + esc(new Date(h.time).toLocaleString()) + '</td><td data-label="影片">' + esc(h.base) + '<div class="muted small">' + esc(h.dir) + '</div></td><td data-label="字幕文件">' + esc(h.fileName) + '</td><td data-label="语言">' + esc(h.language || h.langTag || '') + '</td><td data-label="来源" class="small">' + esc(h.sourceName || '') + (h.auto ? ' <span class="tag q">定时</span>' : '') + '</td></tr>';
+        return '<tr><td data-label="时间">' + esc(new Date(h.time).toLocaleString()) + '</td><td data-label="影片">' + esc(h.base) + '<div class="muted small">' + esc(h.dir) + '</div></td><td data-label="字幕文件">' + esc(h.fileName) + (h.star ? ' <span class="tag star-tag">★</span>' : '') + '</td><td data-label="语言">' + esc(h.language || h.langTag || '') + '</td><td data-label="来源" class="small">' + esc(h.sourceName || '') + (h.auto ? ' <span class="tag q">定时</span>' : '') + '</td></tr>';
       }).join('') + '</tbody></table>' : '<div class="empty">还没有下载记录</div>';
       var logs = rs[1].items || [];
       $('autolog-table').innerHTML = logs.length ? '<table class="tbl"><thead><tr><th>时间</th><th>状态</th><th>详情</th></tr></thead><tbody>' + logs.slice(0, 100).map(function (l) {
@@ -276,8 +310,8 @@
     document.addEventListener(n, function () { clearTimeout(state.lpTimer); state.lpTimer = null; });
   });
   document.addEventListener('contextmenu', function (ev) {
-    var t = ev.target.closest ? ev.target.closest('[data-action="copy-path"]') : null;
-    if (t) ev.preventDefault();
+    var t = ev.target.closest ? ev.target.closest('[data-action]') : null;
+    if (t && (t.getAttribute('data-action') === 'copy-path' || t.getAttribute('data-action') === 'star')) ev.preventDefault();
   });
 
   document.addEventListener('click', function (ev) {
@@ -295,6 +329,7 @@
     else if (a === 'detail') { showDetail(t.getAttribute('data-href')); }
     else if (a === 'dl-cn') { doDownload(t.getAttribute('data-href'), '', t.getAttribute('data-name')); }
     else if (a === 'dl-lang') { doDownload(t.getAttribute('data-href'), t.getAttribute('data-tag'), ''); }
+    else if (a === 'star') { doStar(t.getAttribute('data-id'), t.getAttribute('data-file'), t.getAttribute('data-star') !== '0'); }
     else if (a === 'close-detail') { var d = $('detail-panel'); if (d) d.remove(); }
     else if (a === 'rename') { doRename(t.getAttribute('data-file')); }
   });

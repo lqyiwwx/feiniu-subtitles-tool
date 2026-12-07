@@ -48,7 +48,7 @@ export async function performDownload(href, dir, base, opts) {
     sourceHref: href, sourceUrl: detail.url, sourceName: detail.title || opts.sourceName || base,
     language: lang.language, langTag: langTag, tag: lang.tag,
     fileName: savedName, savedPath: outPath, bytes: Buffer.byteLength(text, 'utf8'),
-    renamed: renamed, query: opts.query || '', auto: !!opts.auto
+    renamed: renamed, query: opts.query || '', auto: !!opts.auto, star: false
   });
   return { ok: true, savedPath: outPath, fileName: savedName, language: lang.language, tag: lang.tag, renamed: renamed, record: rec };
 }

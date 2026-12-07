@@ -23,6 +23,14 @@
 | 代理支持 | HTTP / HTTPS / SOCKS4 / SOCKS5，可填账号密码，内置「测试代理」检测连通性 |
 | 飞牛原生 | 原生应用安装方式，使用飞牛「授权目录」选择影片文件夹，不越权读取其它文件 |
 
+### v1.1.2 字幕体验改进
+
+- 搜索结果：字幕名称直接链接 SubtitleCat 原页；已下载行显示下载时间与本地文件名；展示 👍/👎 好评差评；不再显示多余番号小字。
+- 语言选择改为平铺网格，显示语言简称+中文说明（en 英文、zh-cn 中文简体、zh-tw 中文繁体等），点语言卡片即下载该语言。
+- 修复已下载数量翻倍：同一条下载记录只计一次，不再把 sourceHref/sourceUrl 重复统计。
+- 字幕列表：字幕名称改为原搜索结果超链接，链接颜色更清晰；本地字幕与线上已下载记录按文件合并，显示大小、下载时间、中文/手动/定时/本地标签。
+- 精品字幕：搜索结果与字幕列表中，已下载字幕可点击 ☆/★ 加星；加星会把字幕文件重命名为 `<影片>.★.<语言>.srt`，便于识别优质字幕。
+
 ### v1.1.1 面板改进
 
 - 影片名称列只显示 video 文件名；在手机或电脑上长按影片名即复制从 `/volxx` 开始的绝对路径，并弹窗提示。
@@ -150,7 +158,7 @@ git push origin v1.0.7
 
 ## 在 FnDepot 在线安装 / 更新（国内可用源）
 
-FnDepot 官方文档支持 **JSON 直链** 与 GitHub 仓库地址。国内网络下请优先用下面这个直链；它绕过 `raw.githubusercontent.com` 的边缘缓存，能即时拿到最新 `fnpack.json`（含 1.0.3～1.1.1 的真实 sha256/size）：
+FnDepot 官方文档支持 **JSON 直链** 与 GitHub 仓库地址。国内网络下请优先用下面这个直链；它绕过 `raw.githubusercontent.com` 的边缘缓存，能即时拿到最新 `fnpack.json`（含 1.0.3～1.1.2 的真实 sha256/size）：
 
 ~~~
 https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/raw/refs/heads/main/fnpack.json
@@ -162,7 +170,7 @@ https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/raw/refs/h
 https://ghfast.top/https://raw.githubusercontent.com/lqyiwwx/feiniu-subtitles-tool/main/fnpack.json
 ~~~
 
-如果之前添加的是旧 raw 缓存链接，请删除旧源后重新添加上面的新直链并同步，否则商店可能看不到 1.1.0/1.1.1 元数据。
+如果之前添加的是旧 raw 缓存链接，请删除旧源后重新添加上面的新直链并同步，否则商店可能看不到 1.1.0/1.1.1/1.1.2 元数据。
 
 操作步骤：
 

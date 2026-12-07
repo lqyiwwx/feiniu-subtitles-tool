@@ -6,7 +6,7 @@ import { loadConfig, saveConfig, bootstrapScanRoots } from './config.js';
 import { testProxy } from './neta.js';
 import { searchAll, getDetail } from './subtitlecat.js';
 import { scanFolder, listSubtitles, subtitlesForVideo, SKIP_DIRS } from './scan.js';
-import { addHistory, listHistory, downloadedSourceIds, normPath, historyForVideo } from './history.js';
+import { addHistory, listHistory, downloadedSourceIds, downloadedSourceMap, findHistoryById, updateHistoryRecord, normPath, historyForVideo } from './history.js';
 import { baseOf, extOf, isVideo, detectSubtitleLang } from './naming.js';
 import { splitPaths, existingDirs, isFnOSRuntime, getAllowedRoots, isUnderAllowedFn } from './server-path.js';
 import { performDownload } from './download-helper.js';
@@ -160,14 +160,14 @@ app.get('/api/subtitles', function (req, res) {
       try { size = fs.statSync(s.path).size; } catch (e) {}
       let mtime = null;
       try { mtime = fs.statSync(s.path).mtime.toISOString(); } catch (e) {}
-      return { name: s.name, path: s.path, lang: s.lang, isChinese: String(s.lang || '').toLowerCase().indexOf('zh') === 0, size: size, mtime: mtime };
+      return { name: s.name, path: s.path, lang: s.lang, isChinese: String(s.lang || '').toLowerCase().indexOf('zh') === 0, size: size, mtime: mtime, star: String(s.name).indexOf('.★.') !== -1 };
     });
     const hist = historyForVideo(dir, base);
     const online = hist.map(function (h) {
       return {
         id: h.id, time: h.time, fileName: h.fileName, language: h.language, langTag: h.langTag,
         sourceName: h.sourceName, sourceHref: h.sourceHref, sourceUrl: h.sourceUrl,
-        auto: !!h.auto, pageUrl: h.sourceUrl || (h.sourceHref ? ('https://www.subtitlecat.com/' + String(h.sourceHref).replace(/^\//, '')) : '')
+        auto: !!h.auto, star: !!h.star, pageUrl: h.sourceUrl || (h.sourceHref ? ('https://www.subtitlecat.com/' + String(h.sourceHref).replace(/^\//, '')) : '')
       };
     });
     res.json({ dir: dir, base: base, local: local, online: online });
@@ -182,8 +182,18 @@ app.post('/api/search', async function (req, res) {
     const cfg = loadConfig();
     const r = await searchAll(query, cfg.proxy);
     if (body.dir && body.base) {
-      const ids = downloadedSourceIds(body.dir, body.base);
-      for (const row of r.results) row.downloaded = ids.has(row.href) || ids.has(row.url);
+      const map = downloadedSourceMap(body.dir, body.base);
+      function keyOf(ref) { return String(ref || '').trim().replace(/^https?:\/\/(www\.)?subtitlecat\.com\//i, '').replace(/^\/+/, '').toLowerCase(); }
+      for (const row of r.results) {
+        const rec = map.get(keyOf(row.href)) || map.get(keyOf(row.url));
+        if (!rec) continue;
+        row.downloaded = true;
+        row.downloadedTime = rec.time || '';
+        row.downloadedFile = rec.fileName || '';
+        row.downloadedId = rec.id || '';
+        row.starred = !!rec.star;
+        row.sourceName = rec.sourceName || row.name;
+      }
     }
     res.json(r);
   } catch (e) { res.status(502).json({ error: e.message, code: e.code || '' }); }
@@ -220,6 +230,41 @@ app.post('/api/rename-existing', function (req, res) {
     if (fs.existsSync(toPath) && path.resolve(toPath) !== path.resolve(from)) return res.status(409).json({ error: '目标文件名已存在：' + to });
     fs.renameSync(from, toPath);
     res.json({ ok: true, from: file, to: to });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/star', function (req, res) {
+  try {
+    const body = req.body || {};
+    const dir = path.resolve(String(body.dir || ''));
+    const id = String(body.id || '');
+    const wantStar = body.star !== false;
+    if (!dir || !id) return res.status(400).json({ error: '缺少 dir/id' });
+    if (!isUnderAllowed(dir)) return res.status(403).json({ error: '目录不在授权范围' });
+    const rec = findHistoryById(id);
+    if (!rec) return res.status(404).json({ error: '下载记录不存在' });
+    const file = String(body.file || rec.fileName || '');
+    let full = path.resolve(rec.savedPath || path.join(dir, file));
+    if (path.dirname(full) !== dir || !fs.existsSync(full)) {
+      full = path.join(dir, file);
+      if (!fs.existsSync(full)) return res.status(404).json({ error: '字幕文件不存在：' + file });
+    }
+    function applyStar(n, star) {
+      const ext = path.extname(n);
+      let stem = n.slice(0, n.length - ext.length).replace(/\.★/g, '');
+      if (!star) return stem + ext;
+      const parts = stem.split('.');
+      if (parts.length > 1) parts.splice(parts.length - 1, 0, '★');
+      else parts.push('★');
+      return parts.join('.') + ext;
+    }
+    const targetName = applyStar(path.basename(full), wantStar);
+    const target = path.join(dir, targetName);
+    if (target !== full) {
+      if (fs.existsSync(target)) return res.status(409).json({ error: '目标文件名已存在：' + targetName });
+      fs.renameSync(full, target);
+    }
+    updateHistoryRecord(id, { star: wantStar, fileName: targetName, savedPath: target });
+    res.json({ ok: true, star: wantStar, fileName: targetName, from: path.basename(full), to: targetName });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/history', function (req, res) { res.json({ items: listHistory() }); });
