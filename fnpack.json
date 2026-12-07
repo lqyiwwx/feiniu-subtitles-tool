@@ -109,8 +109,8 @@
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.1.4/subtitlecat.fpk",
-              "sha256": "PLACEHOLDER_SHA256",
-              "size": 0
+              "sha256": "5f0c6a071fe8c6c571252e67481dc55a8550568a37f4e26fb006fea5dde22638",
+              "size": 3456616
             }
           },
           "changelog": "修复刷新目录加载失败与手机端不可用；语言卡片紧凑+中英文强调+箭头变化；定时/实时扫描独立开关与多目录多选，手机端设置UI优化。",
