@@ -19,6 +19,9 @@ body{background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMa
 .tabs{display:flex;gap:4px;padding:8px 20px 0;background:var(--bg);overflow-x:auto}
 .tabs button{border:1px solid var(--line);border-bottom:none;background:var(--panel);color:var(--muted);padding:9px 16px;border-radius:10px 10px 0 0;cursor:pointer;font-size:14px;white-space:nowrap}
 .tabs button.active{background:var(--panel2);color:var(--text);font-weight:600}
+.subtabs{display:flex;gap:6px;margin:12px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.subtabs button{border:1px solid var(--line);border-bottom:none;background:var(--bg);color:var(--muted);padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13px;white-space:nowrap}
+.subtabs button.active{background:var(--panel2);color:var(--text);font-weight:600}
 main{padding:14px 20px 60px;max-width:1280px;margin:0 auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .card-title{font-weight:600;margin-bottom:12px;color:var(--text)}
@@ -94,6 +97,8 @@ button.star.on{background:rgba(245,158,11,.18);border-color:#fbbf24}
 .langcard:hover{border-color:var(--brand);background:#263244}
 .langcode{color:#93c5fd;font-weight:700;font-size:12px;line-height:1.2}
 .langname{color:var(--text);font-size:11px;line-height:1.2}
+.langname.zh{color:var(--ok);font-weight:700}
+.langname.en{color:#93c5fd;font-weight:700}
 .langcard .tag{margin:2px 0 0}
 .detail-title,.section-title{margin:16px 0 8px;font-weight:600}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111827;border:1px solid var(--brand);color:#fff;padding:11px 18px;border-radius:10px;z-index:99;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:92vw;text-align:center;word-break:break-all}

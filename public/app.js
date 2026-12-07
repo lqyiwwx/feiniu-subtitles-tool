@@ -278,9 +278,7 @@
       var items = (d.languages || []).map(function (l) {
         var lb = langLabel(l);
         var cls = 'langcard' + (lb.isZh ? ' zh' : '') + (lb.isEn ? ' en' : '');
-        var label = '<span class="langcode">' + esc(lb.tag) + '</span><span class="langname">' + esc(lb.cn) + '</span>';
-        if (lb.isZh) label += '<span class="tag ok">中文</span>';
-        if (lb.isEn) label += '<span class="tag q">英文</span>';
+        var label = '<span class="langcode">' + esc(lb.tag) + '</span><span class="langname' + (lb.isZh ? ' zh' : '') + (lb.isEn ? ' en' : '') + '">' + esc(lb.cn) + '</span>';
         return '<button class="' + cls + '" data-action="dl-lang" data-href="' + esc(r.href) + '" data-tag="' + esc(l.tag) + '" title="点击下载 ' + esc(lb.tag + ' ' + lb.cn) + '">' + label + '</button>';
       }).join('');
       el.innerHTML = '<div class="lang-grid">' + (items || '<div class="empty">无可用下载语言</div>') + '</div>';
@@ -366,7 +364,7 @@
       if (x === y) { x = String(a.time || ''); y = String(b.time || ''); }
       return (x < y ? -1 : x > y ? 1 : 0) * d;
     });
-    if (!items.length) { $('history-table').innerHTML = '<div class="empty">还没有下载记录</div>'; if ($('hist-pager')) $('hist-pager').innerHTML = ''; return; }
+    if (!items.length) { $('history-table').innerHTML = '<div class="empty">还没有下载日志</div>'; if ($('hist-pager')) $('hist-pager').innerHTML = ''; return; }
     state.histPage = pageBar('hist-pager', items.length, state.histPage, 20) || state.histPage;
     $('history-table').innerHTML = '<table class="tbl"><thead><tr><th>时间</th><th>影片</th><th>字幕文件</th><th>语言</th><th>来源</th></tr></thead><tbody>' + viewSlice(items, state.histPage, 20).map(function (h) {
         return '<tr><td data-label="时间">' + esc(new Date(h.time).toLocaleString()) + '</td><td data-label="影片">' + esc(h.base) + '<div class="muted small">' + esc(h.dir) + '</div></td><td data-label="字幕文件">' + esc(h.fileName) + (h.star ? ' <span class="tag star-tag">★</span>' : '') + '</td><td data-label="语言">' + esc(h.language || h.langTag || '') + '</td><td data-label="来源" class="small">' + esc(h.sourceName || '') + (h.auto ? ' <span class="tag q">定时</span>' : '') + '</td></tr>';
@@ -374,7 +372,7 @@
   }
   function renderAutoLog() {
     var logs = state.autoItems || [];
-    if (!logs.length) { $('autolog-table').innerHTML = '<div class="empty">暂无定时下载日志</div>'; if ($('auto-pager')) $('auto-pager').innerHTML = ''; return; }
+    if (!logs.length) { $('autolog-table').innerHTML = '<div class="empty">暂无扫描日志</div>'; if ($('auto-pager')) $('auto-pager').innerHTML = ''; return; }
     state.autoPage = pageBar('auto-pager', logs.length, state.autoPage || 1, 20) || 1;
     $('autolog-table').innerHTML = '<table class="tbl"><thead><tr><th>时间</th><th>状态</th><th>详情</th></tr></thead><tbody>' + viewSlice(logs, state.autoPage, 20).map(function (l) {
       return '<tr><td data-label="时间">' + esc(new Date(l.time).toLocaleString()) + '</td><td data-label="状态"><span class="tag ' + (l.status === 'downloaded' ? 'ok' : '') + '">' + esc(l.status) + '</span></td><td data-label="详情" class="small">' + esc(l.base || l.root || '') + ' ' + esc(l.fileName || l.error || '') + '</td></tr>';
@@ -401,6 +399,7 @@
     else if (a === 'dl-cn') { doDownload(t.getAttribute('data-href'), '', t.getAttribute('data-name')); }
     else if (a === 'dl-lang') { doDownload(t.getAttribute('data-href'), t.getAttribute('data-tag'), ''); }
     else if (a === 'star') { doStar(t.getAttribute('data-id'), t.getAttribute('data-file'), t.getAttribute('data-star') !== '0'); }
+    else if (a === 'log-tab') { var which = t.getAttribute('data-log'); each(document.querySelectorAll('.subtabs button'), function (x) { if (x.getAttribute('data-log') === which) x.classList.add('active'); else x.classList.remove('active'); }); var dl = $('log-download'), sl = $('log-scan'); if (dl) { if (which === 'download') dl.classList.remove('hidden'); else dl.classList.add('hidden'); } if (sl) { if (which === 'scan') sl.classList.remove('hidden'); else sl.classList.add('hidden'); } }
     else if (a === 'rename') { doRename(t.getAttribute('data-file')); }
     else if (a === 'page-prev' || a === 'page-next') { var target = t.getAttribute('data-target'); var step = a === 'page-next' ? 1 : -1; if (target === 'scan-pager') { state.scanPage = Math.max(1, state.scanPage + step); renderScan(); } else if (target === 'hist-pager') { state.histPage = Math.max(1, state.histPage + step); renderHistory(); } else if (target === 'auto-pager') { state.autoPage = Math.max(1, (state.autoPage || 1) + step); renderAutoLog(); } else if (target === 'search-pager') { state.searchPage = Math.max(1, (state.searchPage || 1) + step); renderResults(state.searchSnapshot || []); } }
   });
