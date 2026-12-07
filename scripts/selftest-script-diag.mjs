@@ -16,5 +16,8 @@ ok('返回 scriptMeta', srv.includes('scriptMeta: scriptMeta'));
 ok('面板显示脚本同步诊断', app.includes('脚本同步诊断') && app.includes('脚本是否同步'));
 ok('面板显示心跳新鲜', app.includes('心跳新鲜'));
 ok('面板显示影视错误', app.includes('影视里错误'));
+const inj = fs.readFileSync(path.join(root, 'public/trim-inject.js'), 'utf8');
+ok('自愈重载存在', inj.includes('self-heal reload') && inj.includes('trim-inject.js?force='));
+ok('自愈防循环用 sessionStorage', inj.includes('rc_reloaded_') && inj.includes('sessionStorage.getItem'));
 console.log('PASS=' + pass + ' FAIL=' + fail);
 process.exit(fail ? 1 : 0);
