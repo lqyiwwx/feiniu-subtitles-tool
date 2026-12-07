@@ -495,9 +495,14 @@ function ensureFrontendInjection() {
   const jsTarget = path.join(staticDir, 'trim-inject.js');
   try {
     let html = fs.readFileSync(htmlPath, 'utf8');
-    const tag = '<script src="/v/static/trim-inject.js?v=' + APP_VERSION + '"></script>';
-    const hasCurrent = html.indexOf('/v/static/trim-inject.js?v=' + APP_VERSION) !== -1;
-    if (!hasCurrent) {
+    // 用脚本内容 hash 作为 cache-buster：内容一变 tag 必变，浏览器绝不会用到缓存旧脚本
+    const latest = fs.readFileSync(src);
+    const hash = crypto.createHash('sha1').update(latest).digest('hex').slice(0, 10);
+    const tag = '<script src="/v/static/trim-inject.js?v=' + hash + '"></script>';
+    const hasCurrent = html.indexOf('/v/static/trim-inject.js?v=' + hash) !== -1;
+    let curSame = false;
+    try { curSame = fs.existsSync(jsTarget) && fs.readFileSync(jsTarget).equals(latest); } catch (e) {}
+    if (!hasCurrent || !curSame) {
       if (!fs.existsSync(htmlPath + '.trim-orig')) fs.copyFileSync(htmlPath, htmlPath + '.trim-orig');
       html = html.replace(/<script[^>]*trim-inject\.js[^>]*><\/script>/ig, '');
       if (/<head[^>]*>/i.test(html)) html = html.replace(/<head([^>]*)>/i, '<head$1>' + tag);
@@ -505,14 +510,7 @@ function ensureFrontendInjection() {
       fs.writeFileSync(htmlPath, html, 'utf8');
       fs.copyFileSync(src, jsTarget);
       try { fs.chmodSync(jsTarget, 0o644); } catch (e) {}
-      log('frontend injection applied to ' + htmlPath);
-    } else {
-      // 版本 tag 未变但脚本内容更新时，强制同步最新脚本，避免影视侧一直用旧代码
-      try {
-        const cur = fs.existsSync(jsTarget) ? fs.readFileSync(jsTarget) : Buffer.alloc(0);
-        const latest = fs.readFileSync(src);
-        if (!cur.equals(latest)) { fs.copyFileSync(src, jsTarget); log('frontend script updated to latest content'); }
-      } catch (e) { try { fs.copyFileSync(src, jsTarget); } catch (e2) {} }
+      log('frontend injection applied/updated hash=' + hash + ' to ' + htmlPath);
     }
     return true;
   } catch (e) { lastInjectionError = e.message; log('frontend injection failed', e.message); return false; }
