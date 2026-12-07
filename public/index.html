@@ -57,6 +57,9 @@
       <p class="list-tip">按天/周/月定时扫描指定目录，可自动下载字幕。扫描目录必须自行选择，不设默认。</p>
       <div class="form">
         <label class="check"><input type="checkbox" id="sch-enabled"> 启用定时扫描</label>
+      </div>
+      <div class="form">
+        <label>时间 <input id="sch-time" type="time" value="03:00"></label>
         <label>周期
           <select id="sch-mode">
             <option value="daily">每天</option>
@@ -68,7 +71,6 @@
           <select id="sch-weekday"><option value="0">周日</option><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option></select>
         </label>
         <label id="sch-monthday-wrap" class="hidden">每月几号 <input id="sch-monthday" type="number" min="1" max="31" value="1"></label>
-        <label>时间 <input id="sch-time" type="time" value="03:00"></label>
       </div>
       <div class="sub-title">扫描目录（可多选）</div>
       <div id="sch-roots" class="rootchecks"></div>
@@ -89,7 +91,13 @@
       <p class="list-tip">性能模式实时监听文件系统变更（需系统原生目录）；兼容模式每 30 秒检查文件树（群晖/SMB/NFS/远程挂载适用）。与定时扫描独立开关。</p>
       <div class="form">
         <label class="check"><input type="checkbox" id="rt-enabled"> 启用实时检测</label>
+      </div>
+      <div class="form">
         <label>监控模式 <select id="rt-mode"><option value="native">性能模式 · 原生文件系统监听（响应及时，需系统原生目录）</option><option value="poll">兼容模式 · 每30秒检查文件树（群晖/SMB/NFS/远程挂载用此模式）</option></select></label>
+      </div>
+      <div class="sub-title">检测目录（可多选）</div>
+      <div id="rt-roots" class="rootchecks"></div>
+      <div class="form" style="margin-top:12px">
         <label class="check"><input type="checkbox" id="rt-autodl"> 检测到新增影片后自动下载字幕</label>
         <label>自动下载策略 <select id="rt-dl-mode">
           <option value="all">下载全部字幕</option>
@@ -98,8 +106,6 @@
         </select></label>
         <label>每部影片最多下载多少个字幕 <input id="rt-max" type="number" min="1" max="50" value="10"><span class="help">每部新增影片最多下载的字幕数，默认 10 个；「下载全部字幕」时按此上限截断。</span></label>
       </div>
-      <div class="sub-title">检测目录（可多选）</div>
-      <div id="rt-roots" class="rootchecks"></div>
       <div class="row wrap" style="margin-top:14px"><button id="btn-save-realtime" class="primary">保存实时设置</button><span id="rt-result" class="muted"></span></div>
     </div>
 

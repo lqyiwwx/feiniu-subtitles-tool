@@ -147,7 +147,7 @@
     el.innerHTML = state.roots.length ? state.roots.map(function (p) { return '<button class="rootchip' + (p === state.path ? ' active' : '') + '" data-action="pick-root" data-path="' + esc(p) + '">📁 ' + esc(p) + '</button>'; }).join('') : '<div class="empty">' + esc(state.hint || '尚未授权任何目录，请到飞牛应用设置里授权影片文件夹。') + '</div>';
     fillScheduleFromCfg();
   }
-  function loadRoots() { return api('/api/roots').then(function (r) { state.roots = r.roots || []; state.hint = r.hint || ''; if (!state.path && state.roots.length) state.path = state.roots[0]; renderRoots(); }).catch(function (e) { state.roots = []; renderRoots(); toast('目录加载失败：' + e.message, true); }); }
+  function loadRoots() { return api('/api/roots').then(function (r) { state.roots = r.roots || []; state.hint = r.hint || ''; if (!state.path && state.roots.length) { var saved = null; try { saved = window.localStorage.getItem('subtitlecat.scanPath'); } catch (e) { saved = null; } state.path = state.roots.indexOf(saved) !== -1 ? saved : state.roots[0]; } renderRoots(); }).catch(function (e) { state.roots = []; renderRoots(); toast('目录加载失败：' + e.message, true); }); }
 
   function setScanButton(s) {
     var b = $('btn-scan'), stop = $('btn-stop');
@@ -182,7 +182,7 @@
   function startScan() {
     var p = state.path || state.roots[0];
     if (!p) { toast('请先授权或选择目录', true); return; }
-    state.path = p; renderRoots();
+    state.path = p; try { window.localStorage.setItem('subtitlecat.scanPath', p); } catch (e) {} renderRoots();
     var auto = !!($('scan-autodl') && $('scan-autodl').checked);
     var mode = $('scan-dl-mode') ? $('scan-dl-mode').value : 'none';
     var max = $('scan-max') ? Number($('scan-max').value) || 5 : 5;
@@ -396,7 +396,7 @@
     if (!t) return;
     var a = t.getAttribute('data-action');
     if (a === 'copy-path') { var p = t.getAttribute('data-path') || ''; copyText(p).then(function () { toast('已复制路径：' + p); }).catch(function () { toast('复制失败：' + p, true); }); }
-    else if (a === 'pick-root') { state.path = t.getAttribute('data-path'); renderRoots(); }
+    else if (a === 'pick-root') { state.path = t.getAttribute('data-path'); try { window.localStorage.setItem('subtitlecat.scanPath', state.path); } catch (e) {} renderRoots(); }
     else if (a === 'search-scan') { var idx = parseInt(t.getAttribute('data-idx'), 10); var sv = state.scanItems[idx]; if (sv) openSearchFor(sv); }
     else if (a === 'subtitle-list') { var i2 = parseInt(t.getAttribute('data-idx'), 10); var sv2 = state.scanItems[i2]; if (sv2) openSubtitleList(sv2); }
     else if (a === 'do-search') { doSearch($('q-input').value.trim()); }
