@@ -132,15 +132,28 @@ git push origin v1.0.5
 | GET | `/api/history` | 下载历史 |
 | GET | `/api/subtitle/preview?path=` | 预览字幕内容 |
 
-## 上架 FnDepot
+## 在 FnDepot 在线安装 / 更新（国内可用源）
 
-仓库根目录已提供 [fnpack.json](fnpack.json)（V2 源），可直接把仓库地址作为 FnDepot 源添加：
+FnDepot 官方文档支持两种源地址：**JSON 直链** 与 GitHub 仓库地址。国内网络下 `github.com` / `raw.githubusercontent.com` 常连不上，请优先使用以下国内可达的 **JSON 直链**（实测返回完整 V2 源，含 1.0.3/1.0.4/1.0.5）：
 
-```
-https://github.com/lqyiwwx/feiniu-subtitles-tool
-```
+~~~
+https://gh-proxy.com/https://raw.githubusercontent.com/lqyiwwx/feiniu-subtitles-tool/main/fnpack.json
+~~~
 
-希望进入 FnDepot 聚合源时，到 https://github.com/EWEDLCM/FnDepot 提 Issue/PR，附上源地址与 `apps.subtitlecat` 条目即可。要点：`schema_version` 为字符串 `"2"`、`appname` 与 manifest 一致、版本号与 fpk 内 manifest 一致、下载直链可访问。
+备用直链（同样国内可达）：
+
+~~~
+https://ghfast.top/https://raw.githubusercontent.com/lqyiwwx/feiniu-subtitles-tool/main/fnpack.json
+~~~
+
+操作步骤：
+
+1. 飞牛 NAS 安装 FnDepot 客户端（v0.8.36，fnOS 1.2.0401+）：应用中心手动安装 `fndepot_v0.8.36.fpk`（SHA-256 `b4704b8ade8ddc442435f61504dd03f9c8e4c28cb3b36d9e84edfa379e06c2c9`）；
+2. 打开 FnDepot → 应用源 → 添加源 → 填入上面的 JSON 直链；
+3. 源列表中搜索「让尘字幕助手」→ 安装；后续此源更新版本后，在应用内点更新即可在线升级；
+4. 若首次添加提示拉取失败，换备用直链重试，或在 NAS 上先给 FnDepot 配置网络代理。
+
+说明：源 JSON 内的图标走 jsdelivr CDN、FPK 下载走 gh-proxy 镜像，均为国内可达地址；版本号与 GitHub Release 同步（CI 自动构建发布）。仓库地址 `https://github.com/lqyiwwx/feiniu-subtitles-tool` 在无网络限制的环境也可作为源添加。
 
 ## v1.0.4 原位置接管飞牛影视（实验性）
 
