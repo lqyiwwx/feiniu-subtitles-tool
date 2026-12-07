@@ -26,9 +26,9 @@
         <button id="btn-scan" class="primary">▶ 开始扫描</button>
         <button id="btn-stop" class="ghost hidden">⏹ 停止</button>
         <label class="check"><input type="checkbox" id="scan-autodl"> 扫描后自动下载</label>
-        <label class="scan-max-label" title="每部影片最多下载多少个字幕">每部最多 <input id="scan-max" type="number" min="1" max="50" value="10" style="width:62px"> 个</label>
+        <label class="scan-max-label hidden" id="scan-max-label" title="选择「下载全部字幕」时才可设置，每部影片最多下载多少个字幕">每部最多 <input id="scan-max" type="number" min="1" max="50" value="10" style="width:62px"> 个</label>
         <select id="scan-dl-mode" title="自动下载策略">
-          <option value="none">不自动下载</option>
+          <option value="none" selected>不自动下载</option>
           <option value="all">下载全部字幕</option>
           <option value="most">下载量最多的字幕</option>
           <option value="upmost">👍 且下载量最多</option>
