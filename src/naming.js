@@ -37,7 +37,14 @@ export function searchVariants(input) {
     add(L + D);
     add(raw);
   } else {
-    add(raw);
+    // 从带后缀的全名中提取番号，如 VAGU-236-破解-C / VAGU236-中字 -> VAGU-236 / VAGU236
+    const c = raw.match(/([A-Za-z]{2,10})[\s_-]*(\d{2,6})/);
+    if (c) {
+      const L = c[1].toUpperCase(), D = c[2];
+      add(L + '-' + D);
+      add(L + D);
+      add(raw);
+    } else add(raw);
   }
   return out;
 }
