@@ -121,6 +121,21 @@ app.get('/api/takeover/status', async function (req, res) {
   for (const c of staticCands) { try { if (fs.existsSync(path.join(c, 'index.html'))) { staticDir = c; break; } } catch (e) {} }
   let injected = false;
   if (staticDir) { try { injected = fs.readFileSync(path.join(staticDir, 'index.html'), 'utf8').indexOf('trim-inject.js') !== -1; } catch (e) {} }
+  // 影视静态目录里实际脚本的版本 vs 应用源脚本版本：定位「角标版本旧/脚本没同步」
+  let scriptVersionLive = null, scriptVersionSource = null, scriptMeta = null;
+  try {
+    if (staticDir && fs.existsSync(path.join(staticDir, 'trim-inject.js'))) {
+      const liveSrc = fs.readFileSync(path.join(staticDir, 'trim-inject.js'), 'utf8');
+      const m = liveSrc.match(/var V='([0-9.]+)'/); scriptVersionLive = m ? m[1] : 'unknown';
+    }
+    const srcPath = path.join(__dirname, '..', 'public', 'trim-inject.js');
+    if (fs.existsSync(srcPath)) { const srcTxt = fs.readFileSync(srcPath, 'utf8'); const m2 = srcTxt.match(/var V='([0-9.]+)'/); scriptVersionSource = m2 ? m2[1] : 'unknown'; }
+  } catch (e) {}
+  // 心跳新鲜度：多久之前影视页面上报过
+  let heartbeatAgeMs = null;
+  if (injectHeartbeat && injectHeartbeat.at) { heartbeatAgeMs = Date.now() - Date.parse(injectHeartbeat.at); }
+  scriptMeta = { live: scriptVersionLive, source: scriptVersionSource, appVersion: APP_VERSION, heartbeatAgeMs: heartbeatAgeMs,
+    fresh: heartbeatAgeMs != null && heartbeatAgeMs < 120000 };
   const active = !!(upstreamExists || (lastMedia && lastMedia.path));
   // 真实搜索探针：用最近影片番号实搜 SubtitleCat，定位「未搜索到字幕」根因
   let searchProbe = null;
@@ -145,7 +160,7 @@ app.get('/api/takeover/status', async function (req, res) {
   res.json({ ok: true, flags: flags, active: active,
     listen: listen, listenExists: listenExists, upstream: upstream, upstreamExists: upstreamExists,
     pid: pid, pidAlive: pidAlive, lastMedia: lastMedia, subtitleCount: subtitleCount,
-    staticDir: staticDir, injected: injected, logTail: logTail, hint: hint, searchProbe: searchProbe, injectHeartbeat: injectHeartbeat });
+    staticDir: staticDir, injected: injected, logTail: logTail, hint: hint, searchProbe: searchProbe, injectHeartbeat: injectHeartbeat, scriptMeta: scriptMeta });
 });
 app.get('/api/config', function (req, res) { res.json(loadConfig()); });
 app.post('/api/config', function (req, res) {

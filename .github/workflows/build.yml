@@ -62,6 +62,7 @@ jobs:
           node scripts/selftest-heartbeat-path.mjs
           node scripts/selftest-pick-chinese.mjs
           node scripts/selftest-inject-serve.mjs
+          node scripts/selftest-script-diag.mjs
 
       - name: 校验产物
         run: |
