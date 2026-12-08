@@ -562,6 +562,17 @@
               "size": 3469914
             }
           }
+        },
+        "1.6.2": {
+          "changelog": "修复自愈回归：上游失效时不再只杀官方影视前端（fnOS不会自动重启，会导致影视停摆），改为释放socket路径后由字幕助手自行拉起官方前端，播放与字幕接管稳定共存。真机8轮连续采样字幕与页面全部200。",
+          "updated_at": "2026-12-08T14:15:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.2/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_162",
+              "size": 0
+            }
+          }
         }
       }
     }

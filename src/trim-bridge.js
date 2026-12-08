@@ -586,7 +586,14 @@ async function healIfUpstreamDead() {
   } catch (e) {}
   listenerIno = 0;
   takeoverActive = false;
+  // 必须自己把官方前端拉起来：fnOS 不会自动重启被杀死的影视应用，只杀不启会导致影视永久停摆。
   try { execSync("pkill -TERM -f 'trim-media --port=8005' 2>/dev/null || true"); } catch (e) {}
+  try { execSync("sleep 3"); } catch (e) {}
+  const MEDIA_CMD = '/usr/local/apps/@appcenter/trim.media/trim-media --port=8005 --root=/usr/local/apps/@appdata/trim.media --meta=/vol1/@appmeta/trim.media --static=/usr/local/apps/@appcenter/trim.media --trim-appname=trim.media --trim-username=trim-media --log-dir=/usr/local/apps/@appdata/trim.media/logs';
+  try {
+    execSync('setsid ' + MEDIA_CMD + ' > /dev/null 2>&1 < /dev/null &', { shell: '/bin/bash' });
+    log('official trim-media restarted by bridge');
+  } catch (e) { log('failed to restart official trim-media', e.message); }
   takeoverRetryAt = Date.now() + 25000;
   setTimeout(function () { healing = false; }, 20000);
 }
