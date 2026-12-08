@@ -28,6 +28,17 @@
       "is_docker": false,
       "service_port": "8797",
       "releases": {
+        "1.6.7": {
+          "changelog": "官方字幕面板接管：新增宿主侧字幕源服务(src/subtitle-source-standalone.mjs, systemd 单元 subtitlecat-source.service, 监听 127.0.0.1:8798)，安装/升级回调自动部署并把飞牛影视的 subtitle_url 指向它，使官方字幕面板(手机 APP 与网页端共用同一链路)使用让尘字幕助手的字幕。",
+          "updated_at": "2026-12-07T21:03:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.7/subtitlecat.fpk",
+              "sha256": "0f98c58a5be48f3e0c05f28d26b3bcc85f0b713ac9360a909f9cadb88b96a98a",
+              "size": 3478196
+            }
+          }
+        },
         "1.6.6": {
           "changelog": "性能修复：移除应用启动时对飞牛影视前端(trim-media)的杀/重启逻辑（会打断进行中的转码与播放并造成公网/P2P 播放巨慢），改为只读检测；新增官方字幕源接管开关(默认关闭, 开启后官方字幕面板使用让尘字幕助手的字幕)。",
           "updated_at": "2026-12-07T20:48:20+08:00",
@@ -618,17 +629,6 @@
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.3/subtitlecat.fpk",
               "sha256": "c976bb5206d95e87237b69aa01956112a1cd905607249887d243a421b9f22abe",
               "size": 46768672
-            }
-          }
-        },
-        "1.6.7": {
-          "changelog": "官方字幕面板接管：新增宿主侧字幕源服务(src/subtitle-source-standalone.mjs, systemd 单元 subtitlecat-source.service, 监听 127.0.0.1:8798)，安装/升级回调自动部署并把飞牛影视的 subtitle_url 指向它，使官方字幕面板(手机 APP 与网页端共用同一链路)使用让尘字幕助手的字幕。",
-          "updated_at": "2026-12-08T20:45:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.7/subtitlecat.fpk",
-              "sha256": "0f98c58a5be48f3e0c05f28d26b3bcc85f0b713ac9360a909f9cadb88b96a98a",
-              "size": 3478196
             }
           }
         }
