@@ -511,6 +511,17 @@
               "size": 3467436
             }
           }
+        },
+        "1.5.6": {
+          "changelog": "加PID单实例锁：防止多个bridge进程争抢socket导致飞牛影视播放出错。",
+          "updated_at": "2026-12-08T12:30:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.6/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_156",
+              "size": 0
+            }
+          }
         }
       }
     }

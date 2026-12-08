@@ -1,5 +1,5 @@
 (function(){
-var V='1.5.5',B='/v/__subtitlecat',L=B+'/last',A=B+'/app/',S=B+'/status',hash='',modal=null,busy=false,media=null,results=[],flags={enabled:true,search:true,download:true},serverVer='';
+var V='1.5.6',B='/v/__subtitlecat',L=B+'/last',A=B+'/app/',S=B+'/status',hash='',modal=null,busy=false,media=null,results=[],flags={enabled:true,search:true,download:true},serverVer='';
 function log(x){try{console.log('[让尘字幕助手]',x)}catch(e){}}
 function el(t,c,s){var d=document.createElement(t);if(c)d.className=c;if(s!=null)d.textContent=s;return d}
 function css(){if(document.getElementById('rc-css'))return;var s=document.createElement('style');s.id='rc-css';

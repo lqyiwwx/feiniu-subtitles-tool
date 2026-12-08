@@ -17,6 +17,7 @@ const INDEX_FILE = path.join(STATE_DIR, 'subtitle-index.json');
 const LAST_FILE = path.join(STATE_DIR, 'last-media.json');
 const HEARTBEAT_FILE = path.join(STATE_DIR, 'inject-heartbeat.json');
 const GUID_MAP_FILE = path.join(STATE_DIR, 'media-guid-map.json');
+const PID_FILE = path.join(STATE_DIR, 'trim-bridge.pid');
 const APP_PORT = Number(process.env.PORT || process.env.APP_PORT || process.env.TRIM_SERVICE_PORT || 8797);
 const APP_VERSION = (function () {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || '1.0.4'; }
@@ -683,6 +684,7 @@ function printStatus() {
 
 function shutdown() {
   log('shutdown requested');
+  try { if (fs.existsSync(PID_FILE) && fs.readFileSync(PID_FILE, 'utf8').trim() === String(process.pid)) fs.unlinkSync(PID_FILE); } catch (e) {}
   stopListener();
   removeFrontendInjection();
   process.exit(0);
@@ -696,6 +698,16 @@ if (cmd === '--remove') { stopListener(); removeFrontendInjection(); process.exi
 if (cmd === '--install') { ensureFrontendInjection(); process.exit(0); }
 if (cmd === '--run' || cmd === '--supervise') {
   ensureDir(STATE_DIR);
+  // 单实例锁：若已有存活bridge，直接退出，避免多进程争抢socket导致影视播不出
+  try {
+    if (fs.existsSync(PID_FILE)) {
+      const oldPid = parseInt(fs.readFileSync(PID_FILE, 'utf8').trim(), 10);
+      if (oldPid && oldPid !== process.pid) {
+        try { process.kill(oldPid, 0); log('another bridge alive (pid ' + oldPid + '), exiting'); process.exit(0); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+  try { fs.writeFileSync(PID_FILE, String(process.pid)); } catch (e) {}
   log('starting trim bridge v' + APP_VERSION + ' appPort=' + APP_PORT);
   ensureFrontendInjection();
   ensureListener();
