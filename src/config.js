@@ -12,6 +12,8 @@ const DEFAULTS = {
   schedule: { enabled: false, mode: 'daily', time: '03:00', weekday: 1, monthday: 1, root: '', roots: [], autoDownload: false, downloadMode: 'most', maxDownload: 10 },
   realtime: { enabled: false, roots: [], watchMode: 'native', autoDownload: true, downloadMode: 'most', maxDownload: 10 },
   scan: { autoDownload: false, downloadMode: 'most', maxDownload: 10 },
+  // 接管方式：用 hard link 给官方 socket 留镜像路径，再把原路径换成我们的 socket。
+  // 官方进程完全无感（socket 仍存活并在监听），不会重建也不会退出，播放零影响。
   takeover: { enabled: true, search: true, download: true }
 };
 

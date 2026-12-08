@@ -1,0 +1,79 @@
+# 飞牛影视字幕接管：技术结论与可行路径
+
+本文记录在 fnOS 真机（192.168.68.11）上通过 SSH 实测得出的结论，用于指导后续实现，避免重复走弯路。
+
+## 1. 链路结构（已实测）
+
+```
+手机/网页客户端
+  └─ POST /v/api/v1/subtitle/search   (header: authx=nonce=..&timestamp=..&sign=..)
+      └─ nginx  location /v  →  unix:/var/run/trim_media.sock
+          └─ 飞牛影视前端 trim-media (Go, /usr/local/apps/@appcenter/trim.media/trim-media)
+              ├─ 校验 authx 签名（失败返回 {"code":5000,"msg":"invalid sign"}）
+              └─ 调后端 mediasrv → 字幕源服务
+```
+
+- 字幕搜索/下载端点：`POST /v/api/v1/subtitle/search`、`POST /v/api/v1/subtitle/download`、
+  `POST /v/api/v1/subtitle/predownload`、`DELETE /v/api/v1/subtitle/del`、`PUT /v/api/v1/subtitle/mark`、
+  `GET /v/api/v1/subtitle/dl/:guid`。
+- 官方字幕源服务：`https://subtitle-service.fnnas.com/v1`（海外）、`https://subtitle-service.fygonas.com/v1`（国内），
+  端点 `GET /v1/search`，与飞牛自身接口一样使用 `authx` 签名。
+- 官方字幕源即 SubtitleCat（`media_stream` 表字幕条目含 `trim_id/release/uploader` 字段）。
+
+## 2. 已排除的方案（有实测证据）
+
+### 2.1 改 nginx 路由 —— 不可行
+fnOS 守护会重建 `/usr/trim/nginx/conf/nginx.conf` 与整个 `conf.d/` 目录（实测：写入后 10 秒内被还原，
+自定义 conf 文件 8 秒内被删除）。因此 `location /v/api/v1/subtitle/ { proxy_pass ... }` 无法持久。
+
+### 2.2 Unix socket 改名接管 —— 不可行（内核语义）
+Linux AF_UNIX 的 connect 按 **socket 绑定时的路径字符串** 匹配（`unix_find_listener` → `unix_mkname`），
+而不是按文件当前位置：
+- 把官方 socket 文件改名后，客户端连新路径连不上（旧路径名的哈希项仍在，新路径查不到）；
+- 官方进程仍持有该 socket，路径上被我们占用时它也无法重新 bind（同路径 EADDRINUSE）；
+- 用 hard link 给官方 socket 留镜像路径虽然可行（实测镜像与原路径都能服务），但客户端连原路径会命中我们自己的 socket，
+  而我们再转发到镜像时官方已重建 socket、旧 inode 已失效 → ECONNREFUSED → 播放 502。
+
+结论：只要官方 trim-media 进程活着，就无法接管其 socket；杀死它则影视整体不可用（fnOS 不会自动重启被杀死的影视应用，
+只有 APP_CRASH 事件才触发自动拉起）。
+
+### 2.3 伪造 authx 签名 —— 不可行
+前端 JS（`static/assets/14a77ac952fc83b785b65592c335e16d-*.js`）里的签名实现已完整提取：
+```
+sign = md5( 'NDzZTVxnRKP8Z0jXg1VAMonaG8akvh' + '_' + pathname + '_' + nonce + '_' + timestamp
+           + '_' + md5(body) + '_' + apiKey )
+header: authx = 'nonce=' + nonce + '&timestamp=' + timestamp + '&sign=' + sign
+```
+但服务端期望值包含一个我们拿不到的配置项（config.yaml 的 `frontend-api-key`）。真机日志会回显期望值：
+`CheckSign fail [/v/api/v1/subtitle/search] signValue:..., expectSign:...`（expectSign 为 32 位十六进制 = MD5）。
+用固定 nonce/timestamp 取到 expectSign 后离线穷举各种拼接/哈希组合仍无匹配，判定服务端另有一项密钥参与。
+
+## 3. 可行路径（推荐）
+
+### 3.1 主线：替换官方字幕源（手机端 + 网页端同时生效）
+trim-media 从 **当前工作目录下的 `config.yaml`** 读取配置，其中：
+```yaml
+subtitle_url: http://127.0.0.1:8797/subtitle/v1      # 字幕源服务地址
+subtitle_url_mainland: http://127.0.0.1:8797/subtitle/v1
+subtitle_apikey: <自定义>
+```
+把 `subtitle_url` 指向我们应用提供的字幕源服务，官方前端就会用我们的字幕服务做搜索，
+官方字幕面板（手机 APP 与网页端都走这条链路）即可显示我们的字幕，下载也由我们服务处理。
+
+剩余工作：拿到字幕源服务的请求/响应契约（路径、参数、返回结构）。
+可行取证方式：把 `subtitle_url` 指向本机抓包代理，触发一次官方服务端刮削字幕请求
+（`TaskItemScrap` 任务 / `mediadb_config.auto_scrap_subtitle=1`），代理再转发到真官方服务即可同时拿到请求与响应样本。
+注意：官方刮削任务为 `ImmediateTaskManager[TaskItemScrap]`，启动即清理、周期任务不按 `schedule.interval` 触发，
+需要找到能立即触发它的入口（前端 API 或任务管理器内部 RPC）。
+
+### 3.2 辅线：网页端
+网页端已可用前端注入（`public/trim-inject.js` → 官方 `index.html` 注入），
+我们自己的浮动面板可搜索/下载中文外挂字幕；进一步可 patch 官方 JS 的字幕搜索调用，
+使官方字幕面板直接调用我们接口（手机端无法 patch，故需 3.1 才能覆盖手机）。
+
+## 4. 稳定性约束
+
+- 任何情况下都不要杀死飞牛影视前端：fnOS 不会自动重启被杀死的影视应用。
+- 不要修改 `/usr/trim/nginx/conf/**` 与 `conf.d/`：守护会还原。
+- 不要修改官方数据库 `trimmedia.db` 的调度/配置项后又期待其持久生效。
+- `takeover`（socket 接管）默认关闭；网页注入（`inject`）与接管解耦，独立开关。

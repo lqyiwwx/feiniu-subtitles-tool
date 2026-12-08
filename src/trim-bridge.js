@@ -30,20 +30,12 @@ const APP_VERSION = (function () {
 const BRIDGE_PREFIX = '/v/__subtitlecat';
 // 官方 trim-media 实例数：>1 说明官方在重建 socket（多实例互抢），此时不接管，播放优先
 function officialMediaProcessCount() {
-  try {
-    let n = 0;
-    for (const name of fs.readdirSync('/proc')) {
-      if (!/^\d+$/.test(name)) continue;
-      try {
-        const cmd = fs.readFileSync(path.join('/proc', name, 'cmdline'), 'utf8').replace(/\0/g, ' ');
-        if (/trim-media --port/.test(cmd)) n++;
-      } catch (e) {}
-    }
-    return n;
-  } catch (e) { return 0; }
+  return trimMediaPids().length;
 }
 function takeoverFlags() { try { var c = loadConfig() || {}, t = c.takeover || {}; return { enabled: t.enabled !== false, search: t.search !== false, download: t.download !== false }; } catch (e) { return { enabled: true, search: true, download: true }; } }
 function takeoverEnabled() { return takeoverFlags().enabled; }
+// 网页端注入开关：与 socket 接管解耦，默认开启
+function injectEnabled() { const f = takeoverFlags(); return f.inject === undefined ? true : !!f.inject; }
 const SUB_PREFIX = 'sc:';
 const TEXT_SUB_RE = /\.(srt|ass|ssa|vtt|smi|sbv|ttml)$/i;
 
@@ -447,16 +439,7 @@ function handleOfficialSubtitleSearch(req, res) {
       const subs = toOfficialSubtitles(rows);
       if (subs.length) saveIndex();
       log('official subtitle/search intercepted: query=' + base + ' count=' + subs.length);
-      // 诊断：转发同样请求到官方上游，记录真实响应格式（仅前600字符）
-      try {
-        const probeHeaders = filterHeaders(req.headers); probeHeaders['accept-encoding'] = 'identity';
-        const preq = http.request({ socketPath: UPSTREAM, path: req.url, method: req.method, headers: probeHeaders }, function (pres) {
-          const cs = []; pres.on('data', function (c) { cs.push(c); });
-          pres.on('end', function () { log('OFFICIAL_SEARCH_UPSTREAM status=' + pres.statusCode + ' body=' + Buffer.concat(cs).toString('utf8').slice(0, 600)); });
-        });
-        preq.on('error', function () {});
-        preq.end(JSON.stringify(body));
-      } catch (e) {}
+      // 不再向上游做诊断探测：避免每次搜索都额外打扰官方上游。
       // 官方走 Bl 拦截器：需顶层 code:0 + data.subtitles
       // 与飞牛官方响应结构完全一致: {msg:'', code:0, data:{lan, subtitles:[]}}
       sendJson(res, 200, { msg: '', code: 0, data: { lan: String(body.lan || 'zh-CN'), subtitles: subs } });
@@ -551,6 +534,55 @@ function readSocketMeta() {
   } catch (e) {}
 }
 const STAGED = LISTEN + '.subtitlecat.staged';
+// 官方 trim-media 进程列表
+function trimMediaPids() {
+  const pids = [];
+  try {
+    for (const name of fs.readdirSync('/proc')) {
+      if (!/^\d+$/.test(name)) continue;
+      try {
+        // 用 exe 链接精确识别：只统计真正的 trim-media 可执行文件，
+        // 避免把 setsid/bash 包装进程也算成官方实例而误判为多实例。
+        const exe = fs.readlinkSync('/proc/' + name + '/exe');
+        if (path.basename(exe) === 'trim-media') pids.push(name);
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return pids;
+}
+
+// 判断官方前端是否正真正监听 LISTEN 路径：比对 socket inode 与官方进程 fd 中的 socket inode。
+// 不一致说明路径上是孤儿 socket（官方已重启或被我们改过），此时绝不能接管，否则转发必然失败。
+// 路径对应的内核 socket id（/proc/net/unix 的 St 列），
+// 注意：stat() 的文件系统 inode 与 socket id 是两套编号，不可混用。
+function socketIdOfPath(p) {
+  try {
+    const lines = fs.readFileSync('/proc/net/unix', 'utf8').split('\n');
+    for (const l of lines) {
+      const cols = l.trim().split(/\s+/);
+      if (cols.length >= 8 && cols[7] === p) return parseInt(cols[6], 10) || 0;
+    }
+  } catch (e) {}
+  return 0;
+}
+
+// 判断官方前端是否正真正监听 LISTEN 路径：比对路径的 socket id 与官方进程 fd 持有的 socket id。
+function officialOwnsListenSocket() {
+  const sid = socketIdOfPath(LISTEN);
+  if (!sid) return false;
+  for (const pid of trimMediaPids()) {
+    let fds = [];
+    try { fds = fs.readdirSync('/proc/' + pid + '/fd'); } catch (e) { continue; }
+    for (const fd of fds) {
+      let link = '';
+      try { link = fs.readlinkSync('/proc/' + pid + '/fd/' + fd); } catch (e) { continue; }
+      const m = link.match(/^socket:\[(\d+)\]$/);
+      if (m && parseInt(m[1], 10) === sid) return true;
+    }
+  }
+  return false;
+}
+
 // 探测上游 socket 是否仍有监听者（官方前端重启后旧 listener 消失，转发必然失败）
 function upstreamReachable() {
   return new Promise(function (resolve) {
@@ -568,26 +600,35 @@ function upstreamReachable() {
 var healing = false;
 async function healIfUpstreamDead() {
   if (healing) return;
-  if (!server || !listenerIno) return;
+  // 接管关闭时完全不碰官方前端与 socket，保证播放绝对不受影响。
+  if (!takeoverEnabled()) return;
   let curIno = 0;
-  try { curIno = fs.statSync(LISTEN).ino; } catch (e) { return; }
-  if (curIno !== listenerIno) return;
-  const ok = await upstreamReachable();
-  if (ok) return;
+  try { curIno = fs.statSync(LISTEN).ino; } catch (e) { curIno = 0; }
+  const holding = !!(server && listenerIno);
+  if (holding) {
+    if (!curIno || curIno !== listenerIno) return;
+    const ok = await upstreamReachable();
+    if (ok) return;
+  } else {
+    // 未接管时：路径存在但官方前端并不拥有它 → 路径上是孤儿 socket，nginx 连上必然 502，需要修复
+    if (!curIno) return;
+    if (officialOwnsListenSocket()) return;
+    if (!trimMediaPids().length) return;
+  }
   healing = true;
   log('upstream socket dead, releasing path and restarting official trim-media (playback first)');
   try { if (server) server.close(); } catch (e) {}
   server = null;
-  try {
-    if (fs.existsSync(LISTEN)) {
-      const st = fs.statSync(LISTEN);
-      if (st.ino === listenerIno) fs.unlinkSync(LISTEN);
-    }
-  } catch (e) {}
+  // 清掉路径上的孤儿 socket：官方前端要重新绑定同一路径，路径被占会导致它绑不上
+  try { if (fs.existsSync(LISTEN)) fs.unlinkSync(LISTEN); } catch (e) {}
+  try { if (fs.existsSync(UPSTREAM)) fs.unlinkSync(UPSTREAM); } catch (e) {}
   listenerIno = 0;
   takeoverActive = false;
   // 必须自己把官方前端拉起来：fnOS 不会自动重启被杀死的影视应用，只杀不启会导致影视永久停摆。
-  try { execSync("pkill -TERM -f 'trim-media --port=8005' 2>/dev/null || true"); } catch (e) {}
+  // 不再直接杀官方影视前端：fnOS 不会自动重启被杀死的影视应用，只杀不启会让影视永久停摆。
+  // socket 接管默认关闭（见 config.js takeover.enabled），此处保留仅为将来受控启用时使用。
+  const killOfficial = false;
+  if (killOfficial) { try { execSync("pkill -TERM -f 'trim-media --port=8005' 2>/dev/null || true"); } catch (e) {} }
   try { execSync("sleep 3"); } catch (e) {}
   const MEDIA_CMD = '/usr/local/apps/@appcenter/trim.media/trim-media --port=8005 --root=/usr/local/apps/@appdata/trim.media --meta=/vol1/@appmeta/trim.media --static=/usr/local/apps/@appcenter/trim.media --trim-appname=trim.media --trim-username=trim-media --log-dir=/usr/local/apps/@appdata/trim.media/logs';
   try {
@@ -625,6 +666,28 @@ function ensureListener() {
     return;
   }
   if (server) { try { server.close(); } catch (e) {} server = null; listenerIno = 0; }
+  // 建立镜像路径：用 hard link 给官方 socket 留一条别名，原路径随后换成我们的 socket。
+  // 官方进程对此完全无感（它的 socket 仍存活、仍在监听），不会重建、不会退出，播放零影响。
+  // 转发时走镜像路径即可把非字幕请求原样交回官方前端。
+  try {
+    let needLink = true;
+    if (fs.existsSync(UPSTREAM) && fs.existsSync(LISTEN)) {
+      try { needLink = fs.statSync(UPSTREAM).ino !== fs.statSync(LISTEN).ino; } catch (e) {}
+    }
+    if (needLink) {
+      if (fs.existsSync(UPSTREAM)) fs.unlinkSync(UPSTREAM);
+      if (fs.existsSync(LISTEN)) fs.linkSync(LISTEN, UPSTREAM);
+      log('official socket mirrored to ' + UPSTREAM);
+    }
+  } catch (e) { log('mirror link failed', e.message); }
+  // 没有镜像就无法把非字幕请求交回官方，此时不接管（播放优先）
+  if (!fs.existsSync(UPSTREAM)) {
+    const w = 'no-mirror';
+    if (lastTakeoverError !== w) { log('cannot mirror official socket, skipping takeover (playback first)'); lastTakeoverError = w; }
+    takeoverActive = false;
+    takeoverRetryAt = Date.now() + 5000;
+    return;
+  }
   // 暂存 socket 上先监听，确认可用后再原子换名
   const s = http.createServer(handleRequest);
   s.on('upgrade', handleUpgrade);
@@ -639,18 +702,17 @@ function ensureListener() {
   try { if (fs.existsSync(STAGED)) fs.unlinkSync(STAGED); } catch (e) {}
   s.listen(STAGED, function () {
     try {
-      if (fs.existsSync(LISTEN)) {
-        readSocketMeta();
-        if (fs.existsSync(UPSTREAM)) fs.unlinkSync(UPSTREAM);
-        fs.renameSync(LISTEN, UPSTREAM);
-      }
+      // 官方 socket 已在镜像路径上存活，这里只需把原路径腾出来给我们的 socket。
+      // 绝不 rename 官方 socket：Unix socket 改名后内核按路径名匹配，
+      // 官方进程与客户端都无法再 connect 该路径，会直接打断播放。
+      if (fs.existsSync(LISTEN)) fs.unlinkSync(LISTEN);
       fs.renameSync(STAGED, LISTEN);
       fs.chmodSync(LISTEN, 0o666);
       server = s;
       listenerIno = fs.statSync(LISTEN).ino;
       takeoverActive = true;
       lastTakeoverError = '';
-      log('takeover OK: ' + LISTEN + ' -> ' + UPSTREAM + ' mode=666 ino=' + listenerIno);
+      log('takeover OK: ' + LISTEN + ' (official mirrored at ' + UPSTREAM + ') mode=666 ino=' + listenerIno);
     } catch (e) {
       const key = (e.code || '') + ':' + e.message;
       if (key !== lastTakeoverError) { log('listen setup failed', e.message); lastTakeoverError = key; }
@@ -707,7 +769,8 @@ function scriptSource() {
   return null;
 }
 function ensureFrontendInjection() {
-  if (!takeoverEnabled()) { removeFrontendInjection(); return false; }
+  // 网页端注入与 socket 接管相互独立：接管关闭时网页面板依然可用（不影响播放）
+  if (!injectEnabled()) { removeFrontendInjection(); return false; }
   const staticDir = findMediaStatic();
   if (!staticDir) { lastInjectionError = '影视静态目录未找到'; return false; }
   const src = scriptSource();

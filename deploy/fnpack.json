@@ -573,6 +573,17 @@
               "size": 3469658
             }
           }
+        },
+        "1.6.3": {
+          "changelog": "稳定性优先：socket接管默认关闭（Unix socket改名后内核按路径名匹配，接管必然导致转发失败与播放502）；网页注入与接管解耦独立开关，影视播放零影响；新增字幕接管技术结论文档，记录官方字幕源可配置(subtitle_url)的可行接管路径。",
+          "updated_at": "2026-12-08T15:10:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.3/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_163",
+              "size": 0
+            }
+          }
         }
       }
     }
