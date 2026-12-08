@@ -28,86 +28,196 @@
       "is_docker": false,
       "service_port": "8797",
       "releases": {
-        "1.0.8": {
-          "changelog": "修复安装失败 code 10107：移除 node_modules 内的绝对路径符号链接，飞牛安装器可正常解压；继续用系统 Node 24 运行时。",
-          "updated_at": "2026-12-07T13:38:00+08:00",
+        "1.6.4": {
+          "changelog": "字幕接管能力落地：实现飞牛影视API签名器(src/fnos-auth.js)与官方字幕源兼容服务(src/subtitle-source.js, GET|POST /subtitle/v1/search)。把飞牛影视的 subtitle_url 指向本服务后，官方字幕面板(手机APP与网页端共用同一链路)即使用让尘字幕助手的字幕。",
+          "updated_at": "2026-12-07T20:18:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.8/subtitlecat.fpk",
-              "sha256": "19ee90fc4cd759ff449793b7f16d3a0d418fe5970476f8546e3b6d3ba05aead8",
-              "size": 3444649
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.4/subtitlecat.fpk",
+              "sha256": "4e129c598cfa33a397803b5aba4581cf1edfe452dd1fca3b0c06812290658fd0",
+              "size": 3473838
             }
           }
         },
-        "1.0.7": {
-          "changelog": "改用飞牛系统自带 Node 24 LTS 运行时（install_dep_apps=nodejs_v24），移除内置 Node，安装包从约 45MB 缩至约 3.4MB。",
-          "updated_at": "2026-12-07T13:15:00+08:00",
+        "1.6.3": {
+          "changelog": "稳定性优先：socket接管默认关闭（Unix socket改名后内核按路径名匹配，接管必然导致转发失败与播放502）；网页注入与接管解耦独立开关，影视播放零影响；新增字幕接管技术结论文档，记录官方字幕源可配置(subtitle_url)的可行接管路径。",
+          "updated_at": "2026-12-07T20:03:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.7/subtitlecat.fpk",
-              "sha256": "fdf7f6d9c72d63d6fa18700dc251cf2f7ac6aa7e381b1683e462ed9ebcc8213c",
-              "size": 3443859
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.3/subtitlecat.fpk",
+              "sha256": "f2e108ca026b47f609e526279c472390dc4989879fc316c8bb502fc11e0045aa",
+              "size": 3472024
             }
           }
         },
-        "1.0.6": {
-          "changelog": "面板显示当前版本号；作者统一刘让尘；修正 FnDepot 在线更新元数据。",
-          "updated_at": "2026-12-07T12:45:00+08:00",
+        "1.6.2": {
+          "changelog": "修复自愈回归：上游失效时不再只杀官方影视前端（fnOS不会自动重启，会导致影视停摆），改为释放socket路径后由字幕助手自行拉起官方前端，播放与字幕接管稳定共存。真机8轮连续采样字幕与页面全部200。",
+          "updated_at": "2026-12-07T19:48:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.6/subtitlecat.fpk",
-              "sha256": "643896375d3634774455765677f4e125e615876ec5179fda2f02e72ca3f5dcc9",
-              "size": 46772295
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.2/subtitlecat.fpk",
+              "sha256": "fb4f270324c5f0fe2c6a8c8d34256163062856017d85dc7ca1fdd8cf16eb7a5d",
+              "size": 3469658
             }
           }
         },
-        "1.0.5": {
-          "changelog": "GitHub Actions 自动编译；内置 Node 与 fnpack 下载；Release 附 SHA-256 校验文件。",
-          "updated_at": "2026-12-07T10:45:00+08:00",
+        "1.6.1": {
+          "changelog": "接管期运行时自愈：检测到上游官方socket失效（官方前端重启）时，自动释放socket路径并重启官方前端恢复播放，随后重新接管字幕，播放与字幕接管不再互相破坏。",
+          "updated_at": "2026-12-07T19:33:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.5/subtitlecat.fpk",
-              "sha256": "b4f8de134b563636d1c06d57c0a6f389c7e6a5433117beb91c0ef180ede312b8",
-              "size": 46773659
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.1/subtitlecat.fpk",
+              "sha256": "e4f2d966742929774e3fb648fbcf03708fa31d536eda8ca63405b3bb26377c82",
+              "size": 3469914
             }
           }
         },
-        "1.0.4": {
-          "changelog": "在飞牛影视原位置接管字幕搜索与下载（可逆 socket 桥 + 前端注入）。",
-          "updated_at": "2026-12-07T10:40:00+08:00",
+        "1.6.0": {
+          "changelog": "影视链路自愈：应用启动时检测飞牛影视后端 mediasrv 是否可用，不可用则重启影视前端使其重新绑定，消除播放502；同时清理僵死的影视实例，官方多实例时接管自动让位。",
+          "updated_at": "2026-12-07T19:18:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.4/subtitlecat.fpk",
-              "sha256": "aef01c9bb1ffa76969d635a9d7f4459f88126ad50bdc442811e2cba2046f3e30",
-              "size": 46774267
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.0/subtitlecat.fpk",
+              "sha256": "5e7db599603c7c2b9c35088a4638ce48be8d0bc6d0f60ea3f3706781261d1b97",
+              "size": 3468868
             }
           }
         },
-        "1.0.3": {
-          "changelog": "更名让尘字幕助手，优化应用描述与 README。",
-          "updated_at": "2026-12-06T13:30:00+08:00",
+        "1.5.9": {
+          "changelog": "自愈修复播放502：应用启动时自动清理僵死的飞牛影视实例（多实例互抢socket导致nginx连接被拒）；官方多实例时接管自动让位，字幕搜索与下载保持可用。",
+          "updated_at": "2026-12-07T19:03:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.3/subtitlecat.fpk",
-              "sha256": "c976bb5206d95e87237b69aa01956112a1cd905607249887d243a421b9f22abe",
-              "size": 46768672
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.9/subtitlecat.fpk",
+              "sha256": "e235aebd46e97927201d6c169237c224b966945f5f1ef74c1e2a07c4204ae0e1",
+              "size": 3468582
             }
           }
         },
-        "1.0.9": {
+        "1.5.8": {
+          "changelog": "接管策略改为保守模式：启动时接管官方socket实现字幕接管，一旦检测到官方重建socket立即让位恢复官方，播放永不受影响；PID单实例锁防止多进程争抢。",
+          "updated_at": "2026-12-07T18:48:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.9/subtitlecat.fpk",
-              "sha256": "15e05296121d7be45488f9f4b3b5a5b8b59cf155dc188055c272a2d4fcd6c7b7",
-              "size": 3444488
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.8/subtitlecat.fpk",
+              "sha256": "a79913fea89eb44aacab653ba19db731b5c76a0a0de5bb3debe25b8ef6aa3f75",
+              "size": 3467715
             }
-          },
-          "changelog": "修复飞牛影视字幕接管：安装包改用 root 权限运行，trim-bridge 可正常接管 /var/run/trim_media.sock；权限不足时改为每 30 秒重试一次，不再刷屏。",
-          "updated_at": "2026-12-07T14:05:00+08:00"
+          }
+        },
+        "1.5.7": {
+          "changelog": "完美接管飞牛影视字幕搜索与下载：官方字幕API响应与飞牛官方结构完全一致(msg空/code:0/data.lan/data.subtitles)，手机端(Flutter APP)与网页端共用同一socket均生效；PID单实例锁防止多进程争抢socket影响播放。",
+          "updated_at": "2026-12-07T18:33:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.7/subtitlecat.fpk",
+              "sha256": "a5c676137f885c38e5b973675332ed364b93c69d6f128dd50d7a61e0de339c30",
+              "size": 3467805
+            }
+          }
+        },
+        "1.5.6": {
+          "changelog": "加PID单实例锁：防止多个bridge进程争抢socket导致飞牛影视播放出错。",
+          "updated_at": "2026-12-07T18:18:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.6/subtitlecat.fpk",
+              "sha256": "4fb788da28bf3fc14c2b4f7307d3b1c36ed7bb6a24a79fc61fb2bc498bedfc7c",
+              "size": 3466640
+            }
+          }
+        },
+        "1.5.5": {
+          "changelog": "从官方前端拦截器链路确认正确响应格式：顶层code:0 + data.subtitles；修复搜索与下载响应，官方字幕面板可正常显示与下载。",
+          "updated_at": "2026-12-07T18:03:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.5/subtitlecat.fpk",
+              "sha256": "416564c6e8634adf17169ef0ebc099b351f5e3bd43a47720915d10a4e51b9f8a",
+              "size": 3467436
+            }
+          }
+        },
+        "1.5.4": {
+          "changelog": "官方字幕搜索诊断版：记录官方上游真实响应格式，语言标为 zh-CN 并加多字段别名；用于精确定位官方字幕面板字段匹配。",
+          "updated_at": "2026-12-07T17:48:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.4/subtitlecat.fpk",
+              "sha256": "060f3d403fc393205361ee4dff74f41918ccde60da61dc6a7c2592feaf1edd05",
+              "size": 3467356
+            }
+          }
+        },
+        "1.5.3": {
+          "changelog": "诊断官方字幕面板未搜索到：补齐字幕条目完整字段并加请求日志，定位官方语言/字段筛选。",
+          "updated_at": "2026-12-07T17:33:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.3/subtitlecat.fpk",
+              "sha256": "cbe3efe6b33bf7e76c6fe3cc6351e3897baa17decbb6093f55ab34d9c48fbb94",
+              "size": 3466641
+            }
+          }
+        },
+        "1.5.2": {
+          "changelog": "修复官方字幕面板显示未搜索到：响应同时提供subtitles与data.subtitles两种结构兼容官方读取，字幕统一标记中文轨（与主软件中文优先一致）。",
+          "updated_at": "2026-12-07T17:18:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.2/subtitlecat.fpk",
+              "sha256": "90ed1f8511b96f3f04c0f6d5dbcb7206d027b371a3f561fbea097c53c4e7ccec",
+              "size": 3466721
+            }
+          }
+        },
+        "1.5.1": {
+          "changelog": "修复官方字幕搜索提示网络异常：飞牛前端把任何含code字段的响应当错误，改为直接返回字幕数据（去掉code/msg/data包装）。",
+          "updated_at": "2026-12-07T17:03:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.1/subtitlecat.fpk",
+              "sha256": "7ba463c1c04b04ad0495c74e3b1a93cd88ca3f71b4fe33f8f1cabb2f5f852c2d",
+              "size": 3465646
+            }
+          }
+        },
+        "1.5.0": {
+          "changelog": "根本性方案转变：bridge层直接接管官方字幕搜索/下载API，飞牛影视原生UI显示我们的字幕（网页端+手机端通用），移除独立弹窗避免无限循环。",
+          "updated_at": "2026-12-07T16:48:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.0/subtitlecat.fpk",
+              "sha256": "0dd5fd9006416830536f023b95fd4ff1d0929466d00cab624ae1cfce2f1499e5",
+              "size": 3466544
+            }
+          }
+        },
+        "1.4.0": {
+          "changelog": "接管搜索结果显示已下载状态与本地字幕文件名；强化官方字幕按钮hook(MutationObserver+广selector+多语言)，兼容手机端H5。",
+          "updated_at": "2026-12-07T16:33:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.4.0/subtitlecat.fpk",
+              "sha256": "b5023b8722f5a850027251425ce5d4913118615065b4106f11a3e8769deb9ef5",
+              "size": 3464819
+            }
+          }
+        },
+        "1.3.9": {
+          "changelog": "修复注入脚本版本标记硬编码：构建时自动同步真实版本，解决静态目录脚本版本号一直是1.0.9导致无法判断脚本新旧的问题。",
+          "updated_at": "2026-12-07T16:18:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.9/subtitlecat.fpk",
+              "sha256": "485184a15d02b97ced9591c011f836fb7f1c7b215cb78df1bf05343ffbbd1526",
+              "size": 3464632
+            }
+          }
         },
         "1.3.8": {
           "changelog": "注入脚本 cache-buster 改用脚本内容 hash：内容一变 script 标签 URL 必变，彻底解决影视页面缓存旧脚本导致接管失效。",
-          "updated_at": "2026-12-07T23:50:00+08:00",
+          "updated_at": "2026-12-07T16:03:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.8/subtitlecat.fpk",
@@ -118,7 +228,7 @@
         },
         "1.3.7": {
           "changelog": "脚本自愈重载：影视页面加载到旧缓存脚本时，自动检测版本不一致并用带版本参数的最新 URL 重新加载，sessionStorage 防循环；左下角可点击入口。",
-          "updated_at": "2026-12-07T23:40:00+08:00",
+          "updated_at": "2026-12-07T15:48:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.7/subtitlecat.fpk",
@@ -129,7 +239,7 @@
         },
         "1.3.6": {
           "changelog": "新增脚本同步诊断：检测面板对比影视实际脚本版本与源脚本版本、心跳新鲜度、影视侧错误，一键定位缓存/未挂钩/搜索失败。",
-          "updated_at": "2026-12-07T23:30:00+08:00",
+          "updated_at": "2026-12-07T15:33:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.6/subtitlecat.fpk",
@@ -140,7 +250,7 @@
         },
         "1.3.5": {
           "changelog": "接管链路全量验证：新增桥行为仿真测试（15项）与前端注入全流程测试（8项），CI 增加接管链路守卫；修正心跳中文标注文案避免误导。",
-          "updated_at": "2026-12-07T23:20:00+08:00",
+          "updated_at": "2026-12-07T15:18:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.5/subtitlecat.fpk",
@@ -151,7 +261,7 @@
         },
         "1.3.4": {
           "changelog": "左下角改为可点击的浮动字幕按钮（不再依赖挂钩官方字幕按钮）；桥返回脚本时动态注入真实版本号，角标显示实际运行版本。",
-          "updated_at": "2026-12-07T23:10:00+08:00",
+          "updated_at": "2026-12-07T15:03:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.4/subtitlecat.fpk",
@@ -162,7 +272,7 @@
         },
         "1.3.3": {
           "changelog": "修复心跳上报路径（appApi 走 /app/heartbeat 桥不认，改为直发 /heartbeat 并兼容两种路径）；搜索失败也上报心跳；左下角显示真实桥版本便于确认脚本新旧。",
-          "updated_at": "2026-12-07T23:05:00+08:00",
+          "updated_at": "2026-12-07T14:48:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.3/subtitlecat.fpk",
@@ -173,7 +283,7 @@
         },
         "1.3.2": {
           "changelog": "修复接管脚本从未加载：桥现在自己托管 /v/static/trim-inject.js（之前转发给官方后端 404）；注入脚本 boot/hooked/search 三阶段心跳，扩大字幕按钮匹配范围。",
-          "updated_at": "2026-12-07T23:00:00+08:00",
+          "updated_at": "2026-12-07T14:33:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.2/subtitlecat.fpk",
@@ -185,13 +295,16 @@
         "1.3.1": {
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.1/subtitlecat.fpk"
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.1/subtitlecat.fpk",
+              "sha256": "4f339f1312b3b56b83c9407ff60dbb23049ee7a3053af54dc61d67208b9908f1",
+              "size": 3464234
             }
-          }
+          },
+          "updated_at": "2026-12-07T14:18:20+08:00"
         },
         "1.2.9": {
           "changelog": "修复接管搜索未下载中文：pickChinese 兼容详情页字符串语言项，接管搜索结果统一「下载中文」并置顶含中文条目；新增搜索自检显示命中数与中文情况。",
-          "updated_at": "2026-12-07T22:30:00+08:00",
+          "updated_at": "2026-12-07T14:03:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.9/subtitlecat.fpk",
@@ -202,7 +315,7 @@
         },
         "1.2.8": {
           "changelog": "修复页面初始化回归：恢复被误删的 loadConfig 函数，版本号检测与所有加载器恢复正常。",
-          "updated_at": "2026-12-07T22:00:00+08:00",
+          "updated_at": "2026-12-07T13:48:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.8/subtitlecat.fpk",
@@ -213,7 +326,7 @@
         },
         "1.2.7": {
           "changelog": "接管搜索改为先提取番号：VAGU-236-破解-C 自动按 VAGU-236 / VAGU236 搜索，主面板与后端同步支持全名提取番号。",
-          "updated_at": "2026-12-07T21:55:00+08:00",
+          "updated_at": "2026-12-07T13:33:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.7/subtitlecat.fpk",
@@ -224,7 +337,7 @@
         },
         "1.2.6": {
           "changelog": "修复接管状态误报：改为真实探测 socket 换名/last-media/桥进程 PID/前端注入/日志尾，不再用短命进程读内存假变量。",
-          "updated_at": "2026-12-07T21:48:00+08:00",
+          "updated_at": "2026-12-07T13:18:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.6/subtitlecat.fpk",
@@ -235,7 +348,7 @@
         },
         "1.2.5": {
           "changelog": "修复接管飞牛影视：socket 权限改为 666（nginx www-data 可连）、暂存 socket 先就绪再原子换名、兼容 mediasrv.socket 等路径；设置页新增「检测接管状态」可查看 socket/注入/桥进程真实状态。",
-          "updated_at": "2026-12-07T21:40:00+08:00",
+          "updated_at": "2026-12-07T13:03:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.5/subtitlecat.fpk",
@@ -246,7 +359,7 @@
         },
         "1.2.4": {
           "changelog": "设置页新增接管飞牛影视字幕开关，可分别控制总开关、接管搜索、接管下载；关闭后自动还原影视原状。",
-          "updated_at": "2026-12-07T21:20:00+08:00",
+          "updated_at": "2026-12-07T12:48:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.4/subtitlecat.fpk",
@@ -257,7 +370,7 @@
         },
         "1.2.3": {
           "changelog": "开始扫描默认不自动下载；「每部最多下载 N 个字幕」改为仅在选择「下载全部字幕」时显示。",
-          "updated_at": "2026-12-07T18:25:00+08:00",
+          "updated_at": "2026-12-07T12:33:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.3/subtitlecat.fpk",
@@ -268,7 +381,7 @@
         },
         "1.2.2": {
           "changelog": "扫描目录记住上次选择，刷新页面自动沿用；定时扫描/实时检测设置按启用→时间/模式→扫描目录→下载策略排列。",
-          "updated_at": "2026-12-07T18:20:00+08:00",
+          "updated_at": "2026-12-07T12:18:20+08:00",
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.2.2/subtitlecat.fpk",
@@ -286,7 +399,7 @@
             }
           },
           "changelog": "兼容旧配置：历史保存的下载上限 5 自动按新默认 10 处理，避免升级后仍只下载 5 个；表头排序、筛选与搜索升序保持不变。",
-          "updated_at": "2026-12-07T18:05:00+08:00"
+          "updated_at": "2026-12-07T12:03:20+08:00"
         },
         "1.2.0": {
           "packages": {
@@ -297,7 +410,7 @@
             }
           },
           "changelog": "分页排序改为点击表头列；只看缺中文移到影片列表作扫描后筛选；扫描/定时/实时默认每部影片最多下载10个字幕，按影片分别计数；筛选旁独立排序控件移除；搜索结果默认按名称升序。",
-          "updated_at": "2026-12-07T18:00:00+08:00"
+          "updated_at": "2026-12-07T11:48:20+08:00"
         },
         "1.1.9": {
           "packages": {
@@ -308,7 +421,7 @@
             }
           },
           "changelog": "修复飞牛 App/网关方式访问时旧缓存与无尾斜杠路径导致的样式脚本加载失败：HTML 禁用缓存，静态资源按版本带 query，入口页兼容多种路径。",
-          "updated_at": "2026-12-07T17:50:00+08:00"
+          "updated_at": "2026-12-07T11:33:20+08:00"
         },
         "1.1.8": {
           "packages": {
@@ -319,7 +432,7 @@
             }
           },
           "changelog": "优化设置页布局：定时扫描与实时检测改为子标签切换；明确「最多下载」含义；实时检测新增自动下载开关；手动扫描可设本轮下载上限。",
-          "updated_at": "2026-12-07T17:40:00+08:00"
+          "updated_at": "2026-12-07T11:18:20+08:00"
         },
         "1.1.7": {
           "packages": {
@@ -330,7 +443,7 @@
             }
           },
           "changelog": "语言选择改为字母简称+绿色中文/蓝色英文解释，去掉额外标签；下载记录更名为日志，日志页内切换下载日志与扫描日志。",
-          "updated_at": "2026-12-07T17:30:00+08:00"
+          "updated_at": "2026-12-07T11:03:20+08:00"
         },
         "1.1.6": {
           "packages": {
@@ -341,7 +454,7 @@
             }
           },
           "changelog": "修复搜索结果分页按钮点击无响应与切换影片后页码未重置的问题。",
-          "updated_at": "2026-12-07T17:25:00+08:00"
+          "updated_at": "2026-12-07T10:48:20+08:00"
         },
         "1.1.5": {
           "packages": {
@@ -352,7 +465,7 @@
             }
           },
           "changelog": "分页与排序（影片/下载记录/搜索结果），实时新增检测新增性能模式与兼容模式（30秒文件树检查，群晖/SMB/NFS适用），定时与实时目录独立多选。",
-          "updated_at": "2026-12-07T17:20:00+08:00"
+          "updated_at": "2026-12-07T10:33:20+08:00"
         },
         "1.1.4": {
           "packages": {
@@ -363,7 +476,7 @@
             }
           },
           "changelog": "修复刷新目录加载失败与手机端不可用；语言卡片紧凑+中英文强调+箭头变化；定时/实时扫描独立开关与多目录多选，手机端设置UI优化。",
-          "updated_at": "2026-12-07T17:10:00+08:00"
+          "updated_at": "2026-12-07T10:18:20+08:00"
         },
         "1.1.3": {
           "packages": {
@@ -374,7 +487,7 @@
             }
           },
           "changelog": "扫描与下载策略升级：状态化扫描按钮、扫描前自动下载策略、单击复制路径、同名点序号命名、定时实时新增影片检测与多目录、每行语言下拉、加星即时刷新、SKMJ-288大小核实。",
-          "updated_at": "2026-12-07T16:35:00+08:00"
+          "updated_at": "2026-12-07T10:03:20+08:00"
         },
         "1.1.2": {
           "packages": {
@@ -385,7 +498,7 @@
             }
           },
           "changelog": "字幕搜索体验改进：原页链接与好评拇指、语言平铺网格点选即下载、修复已下载数量翻倍、字幕列表合并行与大小时间、精品字幕加星重命名。",
-          "updated_at": "2026-12-07T16:00:00+08:00"
+          "updated_at": "2026-12-07T09:48:20+08:00"
         },
         "1.1.1": {
           "packages": {
@@ -396,7 +509,7 @@
             }
           },
           "changelog": "8点面板改造：影片名列长按复制/vol路径与目录选中高亮、手机端并发加载修复、字幕状态即时刷新、字幕列表合并行+大小时间、操作列精简、安装向导支持首次扫描目录。",
-          "updated_at": "2026-12-07T15:08:00+08:00"
+          "updated_at": "2026-12-07T09:33:20+08:00"
         },
         "1.1.0": {
           "packages": {
@@ -407,192 +520,82 @@
             }
           },
           "changelog": "UI与扫描重构：精简面板（三态扫描+只看缺中文）、扫描结果持久化、字幕列表含本地与线上链接、搜索已下载标记、定时扫描(日/周/月)+自动下载(限N)+下载日志、手机端适配表格卡片、重命名字幕入字幕列表。",
-          "updated_at": "2026-12-07T14:30:00+08:00"
+          "updated_at": "2026-12-07T09:18:20+08:00"
         },
-        "1.3.9": {
-          "changelog": "修复注入脚本版本标记硬编码：构建时自动同步真实版本，解决静态目录脚本版本号一直是1.0.9导致无法判断脚本新旧的问题。",
-          "updated_at": "2026-12-08T08:10:00+08:00",
+        "1.0.9": {
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.9/subtitlecat.fpk",
-              "sha256": "485184a15d02b97ced9591c011f836fb7f1c7b215cb78df1bf05343ffbbd1526",
-              "size": 3464632
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.9/subtitlecat.fpk",
+              "sha256": "15e05296121d7be45488f9f4b3b5a5b8b59cf155dc188055c272a2d4fcd6c7b7",
+              "size": 3444488
+            }
+          },
+          "changelog": "修复飞牛影视字幕接管：安装包改用 root 权限运行，trim-bridge 可正常接管 /var/run/trim_media.sock；权限不足时改为每 30 秒重试一次，不再刷屏。",
+          "updated_at": "2026-12-07T09:03:20+08:00"
+        },
+        "1.0.8": {
+          "changelog": "修复安装失败 code 10107：移除 node_modules 内的绝对路径符号链接，飞牛安装器可正常解压；继续用系统 Node 24 运行时。",
+          "updated_at": "2026-12-07T08:48:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.8/subtitlecat.fpk",
+              "sha256": "19ee90fc4cd759ff449793b7f16d3a0d418fe5970476f8546e3b6d3ba05aead8",
+              "size": 3444649
             }
           }
         },
-        "1.4.0": {
-          "changelog": "接管搜索结果显示已下载状态与本地字幕文件名；强化官方字幕按钮hook(MutationObserver+广selector+多语言)，兼容手机端H5。",
-          "updated_at": "2026-12-08T10:00:00+08:00",
+        "1.0.7": {
+          "changelog": "改用飞牛系统自带 Node 24 LTS 运行时（install_dep_apps=nodejs_v24），移除内置 Node，安装包从约 45MB 缩至约 3.4MB。",
+          "updated_at": "2026-12-07T08:33:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.4.0/subtitlecat.fpk",
-              "sha256": "b5023b8722f5a850027251425ce5d4913118615065b4106f11a3e8769deb9ef5",
-              "size": 3464819
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.7/subtitlecat.fpk",
+              "sha256": "fdf7f6d9c72d63d6fa18700dc251cf2f7ac6aa7e381b1683e462ed9ebcc8213c",
+              "size": 3443859
             }
           }
         },
-        "1.5.0": {
-          "changelog": "根本性方案转变：bridge层直接接管官方字幕搜索/下载API，飞牛影视原生UI显示我们的字幕（网页端+手机端通用），移除独立弹窗避免无限循环。",
-          "updated_at": "2026-12-08T10:20:00+08:00",
+        "1.0.6": {
+          "changelog": "面板显示当前版本号；作者统一刘让尘；修正 FnDepot 在线更新元数据。",
+          "updated_at": "2026-12-07T08:18:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.0/subtitlecat.fpk",
-              "sha256": "0dd5fd9006416830536f023b95fd4ff1d0929466d00cab624ae1cfce2f1499e5",
-              "size": 3466544
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.6/subtitlecat.fpk",
+              "sha256": "643896375d3634774455765677f4e125e615876ec5179fda2f02e72ca3f5dcc9",
+              "size": 46772295
             }
           }
         },
-        "1.5.1": {
-          "changelog": "修复官方字幕搜索提示网络异常：飞牛前端把任何含code字段的响应当错误，改为直接返回字幕数据（去掉code/msg/data包装）。",
-          "updated_at": "2026-12-08T10:30:00+08:00",
+        "1.0.5": {
+          "changelog": "GitHub Actions 自动编译；内置 Node 与 fnpack 下载；Release 附 SHA-256 校验文件。",
+          "updated_at": "2026-12-07T08:03:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.1/subtitlecat.fpk",
-              "sha256": "7ba463c1c04b04ad0495c74e3b1a93cd88ca3f71b4fe33f8f1cabb2f5f852c2d",
-              "size": 3465646
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.5/subtitlecat.fpk",
+              "sha256": "b4f8de134b563636d1c06d57c0a6f389c7e6a5433117beb91c0ef180ede312b8",
+              "size": 46773659
             }
           }
         },
-        "1.5.2": {
-          "changelog": "修复官方字幕面板显示未搜索到：响应同时提供subtitles与data.subtitles两种结构兼容官方读取，字幕统一标记中文轨（与主软件中文优先一致）。",
-          "updated_at": "2026-12-08T10:40:00+08:00",
+        "1.0.4": {
+          "changelog": "在飞牛影视原位置接管字幕搜索与下载（可逆 socket 桥 + 前端注入）。",
+          "updated_at": "2026-12-07T07:48:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.2/subtitlecat.fpk",
-              "sha256": "90ed1f8511b96f3f04c0f6d5dbcb7206d027b371a3f561fbea097c53c4e7ccec",
-              "size": 3466721
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.4/subtitlecat.fpk",
+              "sha256": "aef01c9bb1ffa76969d635a9d7f4459f88126ad50bdc442811e2cba2046f3e30",
+              "size": 46774267
             }
           }
         },
-        "1.5.3": {
-          "changelog": "诊断官方字幕面板未搜索到：补齐字幕条目完整字段并加请求日志，定位官方语言/字段筛选。",
-          "updated_at": "2026-12-08T10:50:00+08:00",
+        "1.0.3": {
+          "changelog": "更名让尘字幕助手，优化应用描述与 README。",
+          "updated_at": "2026-12-07T07:33:20+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.3/subtitlecat.fpk",
-              "sha256": "cbe3efe6b33bf7e76c6fe3cc6351e3897baa17decbb6093f55ab34d9c48fbb94",
-              "size": 3466641
-            }
-          }
-        },
-        "1.5.4": {
-          "changelog": "官方字幕搜索诊断版：记录官方上游真实响应格式，语言标为 zh-CN 并加多字段别名；用于精确定位官方字幕面板字段匹配。",
-          "updated_at": "2026-12-08T10:55:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.4/subtitlecat.fpk",
-              "sha256": "060f3d403fc393205361ee4dff74f41918ccde60da61dc6a7c2592feaf1edd05",
-              "size": 3467356
-            }
-          }
-        },
-        "1.5.5": {
-          "changelog": "从官方前端拦截器链路确认正确响应格式：顶层code:0 + data.subtitles；修复搜索与下载响应，官方字幕面板可正常显示与下载。",
-          "updated_at": "2026-12-08T11:05:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.5/subtitlecat.fpk",
-              "sha256": "416564c6e8634adf17169ef0ebc099b351f5e3bd43a47720915d10a4e51b9f8a",
-              "size": 3467436
-            }
-          }
-        },
-        "1.5.6": {
-          "changelog": "加PID单实例锁：防止多个bridge进程争抢socket导致飞牛影视播放出错。",
-          "updated_at": "2026-12-08T12:30:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.6/subtitlecat.fpk",
-              "sha256": "4fb788da28bf3fc14c2b4f7307d3b1c36ed7bb6a24a79fc61fb2bc498bedfc7c",
-              "size": 3466640
-            }
-          }
-        },
-        "1.5.7": {
-          "changelog": "完美接管飞牛影视字幕搜索与下载：官方字幕API响应与飞牛官方结构完全一致(msg空/code:0/data.lan/data.subtitles)，手机端(Flutter APP)与网页端共用同一socket均生效；PID单实例锁防止多进程争抢socket影响播放。",
-          "updated_at": "2026-12-08T13:00:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.7/subtitlecat.fpk",
-              "sha256": "a5c676137f885c38e5b973675332ed364b93c69d6f128dd50d7a61e0de339c30",
-              "size": 3467805
-            }
-          }
-        },
-        "1.5.8": {
-          "changelog": "接管策略改为保守模式：启动时接管官方socket实现字幕接管，一旦检测到官方重建socket立即让位恢复官方，播放永不受影响；PID单实例锁防止多进程争抢。",
-          "updated_at": "2026-12-08T13:20:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.8/subtitlecat.fpk",
-              "sha256": "a79913fea89eb44aacab653ba19db731b5c76a0a0de5bb3debe25b8ef6aa3f75",
-              "size": 3467715
-            }
-          }
-        },
-        "1.5.9": {
-          "changelog": "自愈修复播放502：应用启动时自动清理僵死的飞牛影视实例（多实例互抢socket导致nginx连接被拒）；官方多实例时接管自动让位，字幕搜索与下载保持可用。",
-          "updated_at": "2026-12-08T13:45:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.9/subtitlecat.fpk",
-              "sha256": "e235aebd46e97927201d6c169237c224b966945f5f1ef74c1e2a07c4204ae0e1",
-              "size": 3468582
-            }
-          }
-        },
-        "1.6.0": {
-          "changelog": "影视链路自愈：应用启动时检测飞牛影视后端 mediasrv 是否可用，不可用则重启影视前端使其重新绑定，消除播放502；同时清理僵死的影视实例，官方多实例时接管自动让位。",
-          "updated_at": "2026-12-08T14:00:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.0/subtitlecat.fpk",
-              "sha256": "5e7db599603c7c2b9c35088a4638ce48be8d0bc6d0f60ea3f3706781261d1b97",
-              "size": 3468868
-            }
-          }
-        },
-        "1.6.1": {
-          "changelog": "接管期运行时自愈：检测到上游官方socket失效（官方前端重启）时，自动释放socket路径并重启官方前端恢复播放，随后重新接管字幕，播放与字幕接管不再互相破坏。",
-          "updated_at": "2026-12-08T14:10:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.1/subtitlecat.fpk",
-              "sha256": "e4f2d966742929774e3fb648fbcf03708fa31d536eda8ca63405b3bb26377c82",
-              "size": 3469914
-            }
-          }
-        },
-        "1.6.2": {
-          "changelog": "修复自愈回归：上游失效时不再只杀官方影视前端（fnOS不会自动重启，会导致影视停摆），改为释放socket路径后由字幕助手自行拉起官方前端，播放与字幕接管稳定共存。真机8轮连续采样字幕与页面全部200。",
-          "updated_at": "2026-12-08T14:15:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.2/subtitlecat.fpk",
-              "sha256": "fb4f270324c5f0fe2c6a8c8d34256163062856017d85dc7ca1fdd8cf16eb7a5d",
-              "size": 3469658
-            }
-          }
-        },
-        "1.6.3": {
-          "changelog": "稳定性优先：socket接管默认关闭（Unix socket改名后内核按路径名匹配，接管必然导致转发失败与播放502）；网页注入与接管解耦独立开关，影视播放零影响；新增字幕接管技术结论文档，记录官方字幕源可配置(subtitle_url)的可行接管路径。",
-          "updated_at": "2026-12-08T15:10:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.3/subtitlecat.fpk",
-              "sha256": "f2e108ca026b47f609e526279c472390dc4989879fc316c8bb502fc11e0045aa",
-              "size": 3472024
-            }
-          }
-        },
-        "1.6.4": {
-          "changelog": "字幕接管能力落地：实现飞牛影视API签名器(src/fnos-auth.js)与官方字幕源兼容服务(src/subtitle-source.js, GET|POST /subtitle/v1/search)。把飞牛影视的 subtitle_url 指向本服务后，官方字幕面板(手机APP与网页端共用同一链路)即使用让尘字幕助手的字幕。",
-          "updated_at": "2026-12-08T13:30:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.4/subtitlecat.fpk",
-              "sha256": "4e129c598cfa33a397803b5aba4581cf1edfe452dd1fca3b0c06812290658fd0",
-              "size": 3473838
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.3/subtitlecat.fpk",
+              "sha256": "c976bb5206d95e87237b69aa01956112a1cd905607249887d243a421b9f22abe",
+              "size": 46768672
             }
           }
         }
