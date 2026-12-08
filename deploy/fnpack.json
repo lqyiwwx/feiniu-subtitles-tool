@@ -551,6 +551,17 @@
               "size": 3468868
             }
           }
+        },
+        "1.6.1": {
+          "changelog": "接管期运行时自愈：检测到上游官方socket失效（官方前端重启）时，自动释放socket路径并重启官方前端恢复播放，随后重新接管字幕，播放与字幕接管不再互相破坏。",
+          "updated_at": "2026-12-08T14:10:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.1/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_161",
+              "size": 0
+            }
+          }
         }
       }
     }

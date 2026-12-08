@@ -16,5 +16,9 @@ ok('不反复抢占(60s退避)',src.includes('takeoverRetryAt = Date.now() + 600
 ok('检测官方trim-media进程数',src.includes('function officialMediaProcessCount')&&src.includes('trim-media --port'));
 ok('多实例时不接管',src.includes('mediaProcs > 1')&&src.includes('skipping takeover'));
 ok('多实例退避15s',src.includes('takeoverRetryAt = Date.now() + 15000'));
+ok('运行时探测上游socket',src.includes('function upstreamReachable')&&src.includes("net.connect(UPSTREAM)"));
+ok('上游失效自愈(播放优先)',src.includes('healIfUpstreamDead')&&src.includes('upstream socket dead'));
+ok('自愈时重启官方前端',src.includes("pkill -TERM -f 'trim-media --port=8005'"));
+ok('自愈后重新接管',src.includes('takeoverRetryAt = Date.now() + 25000'));
 console.log('PASS='+pass+' FAIL='+fail);
 process.exit(fail?1:0);

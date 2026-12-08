@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process';
 import { loadConfig } from './config.js';
 import { baseOf, extOf, isSubtitle, detectSubtitleLang } from './naming.js';
 
@@ -550,6 +551,46 @@ function readSocketMeta() {
   } catch (e) {}
 }
 const STAGED = LISTEN + '.subtitlecat.staged';
+// 探测上游 socket 是否仍有监听者（官方前端重启后旧 listener 消失，转发必然失败）
+function upstreamReachable() {
+  return new Promise(function (resolve) {
+    const sk = net.connect(UPSTREAM);
+    let done = false;
+    const finish = function (ok) { if (done) return; done = true; try { sk.destroy(); } catch (e) {} resolve(ok); };
+    sk.on('connect', function () { finish(true); });
+    sk.on('error', function () { finish(false); });
+    setTimeout(function () { finish(false); }, 1500);
+  });
+}
+
+// 运行时自愈：接管期间上游失效（官方前端重启）时释放 socket 路径并重启官方前端，
+// 播放优先恢复；官方前端重建 socket 后再重新接管字幕。
+var healing = false;
+async function healIfUpstreamDead() {
+  if (healing) return;
+  if (!server || !listenerIno) return;
+  let curIno = 0;
+  try { curIno = fs.statSync(LISTEN).ino; } catch (e) { return; }
+  if (curIno !== listenerIno) return;
+  const ok = await upstreamReachable();
+  if (ok) return;
+  healing = true;
+  log('upstream socket dead, releasing path and restarting official trim-media (playback first)');
+  try { if (server) server.close(); } catch (e) {}
+  server = null;
+  try {
+    if (fs.existsSync(LISTEN)) {
+      const st = fs.statSync(LISTEN);
+      if (st.ino === listenerIno) fs.unlinkSync(LISTEN);
+    }
+  } catch (e) {}
+  listenerIno = 0;
+  takeoverActive = false;
+  try { execSync("pkill -TERM -f 'trim-media --port=8005' 2>/dev/null || true"); } catch (e) {}
+  takeoverRetryAt = Date.now() + 25000;
+  setTimeout(function () { healing = false; }, 20000);
+}
+
 function ensureListener() {
   if (!takeoverEnabled()) { stopListener(); takeoverActive = false; return; }
   if (currentSocketIsOurs()) {
@@ -748,6 +789,7 @@ if (cmd === '--run' || cmd === '--supervise') {
   ensureFrontendInjection();
   ensureListener();
   setInterval(ensureListener, 2000);
+  setInterval(function () { healIfUpstreamDead(); }, 6000);
   setInterval(ensureFrontendInjection, 5000);
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
