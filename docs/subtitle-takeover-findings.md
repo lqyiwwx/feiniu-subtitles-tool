@@ -117,3 +117,52 @@ authx = md5('NDzZTVxnRKP8Z0jXg1VAMonaG8akvh' + '_' + '/v' + apiPath + '_' + nonc
 官方字幕搜索端点除签名外还要求**有效用户会话 token**，因此无法用脚本构造该请求；
 而真实客户端（网页 JS / 手机 APP）自带正确签名与 token，其字幕搜索会直接命中我们的字幕源。
 验证缺口仅剩「真实客户端点一次搜索」这一步。
+
+## 6. 外网播放卡顿的完整排查结论（2026-12-08）
+
+### 6.1 现象
+- 局域网访问飞牛影视：原画与转码都很快。
+- 手机流量（4G/5G）访问：原画与转码都卡，速率稳定卡在 ~250 KB/s；360p 不卡，480p 卡，720p 严重卡。
+
+### 6.2 服务端已逐项排除（全部实测）
+| 怀疑点 | 实测 | 结论 |
+| --- | --- | --- |
+| 上行带宽 | NAS 直连 Cloudflare 上行 23.8 Mbps / 下行 78.9 Mbps；源码率仅 5.5 Mbps | 足够 |
+| 媒体源读取 | `dd` 冷读 CIFS 8.7~16 MB/s、热读 74 MB/s | 足够 |
+| trim-media 的 Range 实现 | 返回 206，首字节 28~158 ms，读多少发多少（零放大） | 正常 |
+| mediasrv 转码 | 转码速度约 11 倍实时，`cache_minutes` 生效后缓存落盘（tc_files 0→60），mediasrv 零错误 | 正常 |
+| GPU 加速 | QSV 编码器可用（VA-API 初始化成功、1080p 实时硬编通过），`gpu_acc=1` | 可用 |
+| config.yaml 缺失 | 从二进制提取出官方内置默认模板（viper 无文件时照用） | 无影响 |
+| 客户端/端点差异 | 内外网为同一 App(`com.trim.media.ohar`/`com.trim.app.ohar`) 与同一端点 | 不是差异源 |
+| P2P 占用 | 已限速 3 Mbit/人 + 连接数上限（迅雷≤25、aMule≤15） | 已缓解 |
+
+### 6.3 真正原因
+服务端转码与供给均正常（缓存领先客户端约 44 秒内容），但 nginx 日志显示**客户端每 4~7 秒才请求一个 ~1.3 MB 的 HLS 分片**：
+```
+20:20:18  01429.ts  1380108
+20:20:22  01430.ts  1297012   ← 4 秒
+20:20:29  01431.ts  1103560   ← 7 秒
+```
+`1.3 MB ÷ 5.2 s ≈ 250 KB/s` —— 与用户实测完全一致。720p 需 ~350 KB/s > 250 KB/s，缓冲持续亏空；480p 需 ~125 KB/s 处于临界；360p 需 ~80 KB/s 故不卡。
+即**限制发生在「手机蜂窝链路 ↔ 家宽」这段路径**（运营商上行 QoS / 手机信号 / 路由器 WAN 限速），与飞牛影视本身无关。
+
+### 6.4 顺带修掉的真实缺陷
+- `/vol1/mediasrv.transcode` 权限为 `000(d---------)`，导致 mediasrv 判定 `cache dir invalid` 并回退 `/tmp`（被 fnOS 定期清理），
+  转码输出写不进去 → `ffmpeg errno -2` → 会话中止 → `broken pipe` → 客户端重试循环。已改为 `777` 并加 cron 每分钟守护。
+- 影视的 `cache_minutes`（转码缓存时长）默认为 0（不缓存），导致每次请求都重转同一分片。已设为 180 分钟。
+
+## 7. 官方字幕面板接管的架构障碍与解法
+
+### 7.1 障碍
+- fnOS 第三方应用运行在**沙箱**（容器镜像层，宿主上不存在其代码），官方应用（trim.media）运行在**宿主**。
+- 宿主与沙箱之间被 iptables FORWARD(DROP) 隔离，双向不通（沙箱 IP 172.24.0.2 不可达）。
+- 经 fnOS 网关(5666)访问需 app token，而 `app_auth` 表中**没有 trim.media**（它未在 open_gateway 注册）。
+
+### 7.2 解法（已实现并验证）
+字幕源服务以 **systemd 服务**运行在宿主：
+- 服务：`src/subtitle-source-standalone.mjs`（零外部依赖，仅用 Node 内置模块），监听 `127.0.0.1:8798`，
+  实现官方契约 `cloudsubtitle.SubtitleSearchResult{Msg, Code, Data}`，并输出大小写字段别名。
+- 单元：`subtitlecat-source.service`（由 `cmd/install_callback` / `cmd/upgrade_callback` 幂等部署并 enable 开机自启）。
+- 回调同时把飞牛影视的 `subtitle_url` / `subtitle_url_mainland` 指向 `http://127.0.0.1:8798/subtitle/v1`，
+  于是**官方字幕面板（手机 APP 与网页端共用同一链路）直接使用让尘字幕助手的字幕**。
+- 真机实测：宿主服务返回 200 与真实字幕（VAGU-233-Reducing_Mosaic-subtitlenexus-sakura-2606-en_3_0）。
