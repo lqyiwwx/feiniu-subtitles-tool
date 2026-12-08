@@ -189,17 +189,6 @@
             }
           }
         },
-        "1.3.1": {
-          "changelog": "完美接管飞牛影视字幕搜索与下载：官方字幕API响应与飞牛官方结构完全一致(msg空/code:0/data.lan/data.subtitles)，手机端(Flutter APP)与网页端共用同一socket均生效；PID单实例锁防止多进程争抢socket影响播放。",
-          "updated_at": "2026-12-08T13:00:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.1/subtitlecat.fpk",
-              "sha256": "PLACEHOLDER_SHA_131",
-              "size": 0
-            }
-          }
-        },
         "1.2.9": {
           "changelog": "修复接管搜索未下载中文：pickChinese 兼容详情页字符串语言项，接管搜索结果统一「下载中文」并置顶含中文条目；新增搜索自检显示命中数与中文情况。",
           "updated_at": "2026-12-07T22:30:00+08:00",
@@ -516,6 +505,17 @@
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.6/subtitlecat.fpk",
               "sha256": "4fb788da28bf3fc14c2b4f7307d3b1c36ed7bb6a24a79fc61fb2bc498bedfc7c",
               "size": 3466640
+            }
+          }
+        },
+        "1.5.7": {
+          "changelog": "完美接管飞牛影视字幕搜索与下载：官方字幕API响应与飞牛官方结构完全一致(msg空/code:0/data.lan/data.subtitles)，手机端(Flutter APP)与网页端共用同一socket均生效；PID单实例锁防止多进程争抢socket影响播放。",
+          "updated_at": "2026-12-08T13:00:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.7/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_157",
+              "size": 0
             }
           }
         }
