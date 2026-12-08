@@ -379,15 +379,18 @@ function toOfficialSubtitles(rows) {
       guid: guid,
       trim_id: guid,
       subtitle_guid: guid,
+      index: 9000 + i,
       language: lang,
-      format: 'srt',
+      codec_type: 'subtitle',
       codec_name: 'subrip',
+      format: 'srt',
       is_external: 1,
       extra_file: 1,
       is_bitmap: 0,
       name: r.name || '',
       title: (r.name || '字幕') + ' · 让尘',
       file_name: (r.name || 'subtitle') + '.srt',
+      subtitle_link: '/v/api/v1/subtitle/dl/' + encodeURIComponent(guid),
       size: r.size || '',
       downloads: r.downloads || 0,
       vote: r.vote || '',
@@ -404,6 +407,7 @@ function handleOfficialSubtitleSearch(req, res) {
   req.on('data', function (c) { chunks.push(c); });
   req.on('end', function () {
     let body = {}; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) {}
+    log('official search request: ' + JSON.stringify(body) + ' lastMedia=' + JSON.stringify(lastMedia && { base: lastMedia.base, mediaGuid: lastMedia.mediaGuid }));
     // 优先用 media_guid 查映射，确保搜索的是用户当前观看的影片
     let media = lastMedia || {};
     const mg = String(body.media_guid || '');

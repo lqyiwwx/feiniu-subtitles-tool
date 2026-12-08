@@ -478,6 +478,17 @@
               "size": 3466721
             }
           }
+        },
+        "1.5.3": {
+          "changelog": "诊断官方字幕面板未搜索到：补齐字幕条目完整字段并加请求日志，定位官方语言/字段筛选。",
+          "updated_at": "2026-12-08T10:50:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.3/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_153",
+              "size": 0
+            }
+          }
         }
       }
     }
