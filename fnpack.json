@@ -598,6 +598,17 @@
               "size": 46768672
             }
           }
+        },
+        "1.6.5": {
+          "changelog": "字幕源服务增加请求日志(便于确认官方字幕面板确实在调用让尘字幕助手的字幕源)；fnpack 源规范加固：版本按降序排列、updated_at 单调递增、补齐 v1.3.1 包校验信息。",
+          "updated_at": "2026-12-08T17:00:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.5/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_165",
+              "size": 0
+            }
+          }
         }
       }
     }

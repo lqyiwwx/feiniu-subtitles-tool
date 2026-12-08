@@ -23,6 +23,10 @@
 | 代理支持 | HTTP / HTTPS / SOCKS4 / SOCKS5，可填账号密码，内置「测试代理」检测连通性 |
 | 飞牛原生 | 原生应用安装方式，使用飞牛「授权目录」选择影片文件夹，不越权读取其它文件 |
 
+### v1.6.5 字幕源请求日志 + 源规范加固
+- 字幕源服务新增请求日志（`subtitle-source.log`），可直接确认飞牛影视官方字幕面板确实在调用让尘字幕助手的字幕源。
+- fnpack 源规范加固：版本按降序排列、`updated_at` 单调递增、补齐 v1.3.1 的 `sha256/size`（此前缺失会导致 FnDepot 跳过该版本）。
+
 ### v1.6.4 字幕接管能力落地
 - `src/fnos-auth.js`：飞牛影视 API `authx` 签名实现（含通用 apikey），另提供 `GET /api/fnos/authx` 自检端点。
 - `src/subtitle-source.js`：官方字幕源兼容服务（`GET|POST /subtitle/v1/search`），请求侧兼容 `Query/Keyword/Title/...` 多种参数名，响应侧按官方契约输出 `Code/Msg/Data` 并同时给出大小写别名。

@@ -4,6 +4,8 @@
 // 由于官方服务的具体请求/响应字段名未公开，本实现采取「契约容错」策略：
 //   - 请求侧：接受 keyword/title/name/query/q/search/file_name/filename/base_name/hash/content_hash/file_hash 等任意常见参数名；
 //   - 响应侧：同时输出多种可能的字段别名（Go 的 json.Unmarshal 忽略未知字段，故超集是安全的）。
+import fs from 'node:fs';
+import path from 'node:path';
 import { searchAll } from './subtitlecat.js';
 import { baseOf } from './naming.js';
 
@@ -44,6 +46,13 @@ function localGuid(seed) {
   return 'sc:' + h.toString(16).padStart(8, '0') + String(Math.abs(h) % 100000).padStart(5, '0');
 }
 
+function logSourceRequest(req, params, query, count) {
+  try {
+    const dir = process.env.SC_DATA_DIR || process.env.TRIM_PKGVAR || '/tmp';
+    const line = new Date().toISOString() + ' ' + req.method + ' ' + req.url + ' query=' + JSON.stringify(query) + ' count=' + count + String.fromCharCode(10);
+    fs.appendFileSync(path.join(dir, 'subtitle-source.log'), line);
+  } catch (e) {}
+}
 export async function handleSubtitleSource(req, res) {
   const params = collectParams(req);
   let query = pickQuery(params);
@@ -91,6 +100,7 @@ export async function handleSubtitleSource(req, res) {
     code: 0, msg: '', data: items,
     subtitles: items, list: items, results: items, items: items, total: items.length
   };
+  logSourceRequest(req, params, query, items.length);
   const buf = Buffer.from(JSON.stringify(payload));
   res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-length': buf.length });
   res.end(buf);
