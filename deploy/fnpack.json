@@ -514,8 +514,8 @@
           "packages": {
             "x86": {
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.7/subtitlecat.fpk",
-              "sha256": "PLACEHOLDER_SHA_157",
-              "size": 0
+              "sha256": "a5c676137f885c38e5b973675332ed364b93c69d6f128dd50d7a61e0de339c30",
+              "size": 3467805
             }
           }
         }
