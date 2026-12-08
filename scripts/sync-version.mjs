@@ -45,4 +45,10 @@ for (const rel of ['fnpack.json', path.join('deploy', 'fnpack.json')]) {
   app.releases[ver] = { packages: { x86: { download_url: url } } };
   fs.writeFileSync(fp, JSON.stringify(obj, null, 2) + '\n');
 }
+const injPath = path.join(root, 'public', 'trim-inject.js');
+try {
+  let inj = fs.readFileSync(injPath, 'utf8');
+  inj = inj.replace(/var V='[^']*'/, "var V='" + ver + "'");
+  fs.writeFileSync(injPath, inj);
+} catch (e) { console.warn('trim-inject.js 版本同步失败:', e.message); }
 console.log('版本已同步为', ver);

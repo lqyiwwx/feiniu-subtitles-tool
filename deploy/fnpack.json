@@ -423,6 +423,17 @@
           },
           "changelog": "UI与扫描重构：精简面板（三态扫描+只看缺中文）、扫描结果持久化、字幕列表含本地与线上链接、搜索已下载标记、定时扫描(日/周/月)+自动下载(限N)+下载日志、手机端适配表格卡片、重命名字幕入字幕列表。",
           "updated_at": "2026-12-07T14:30:00+08:00"
+        },
+        "1.3.9": {
+          "changelog": "修复注入脚本版本标记硬编码：构建时自动同步真实版本，解决静态目录脚本版本号一直是1.0.9导致无法判断脚本新旧的问题。",
+          "updated_at": "2026-12-08T08:10:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.9/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_139",
+              "size": 0
+            }
+          }
         }
       }
     }
