@@ -620,6 +620,17 @@
               "size": 46768672
             }
           }
+        },
+        "1.6.7": {
+          "changelog": "官方字幕面板接管：新增宿主侧字幕源服务(src/subtitle-source-standalone.mjs, systemd 单元 subtitlecat-source.service, 监听 127.0.0.1:8798)，安装/升级回调自动部署并把飞牛影视的 subtitle_url 指向它，使官方字幕面板(手机 APP 与网页端共用同一链路)使用让尘字幕助手的字幕。",
+          "updated_at": "2026-12-08T20:45:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.7/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_167",
+              "size": 0
+            }
+          }
         }
       }
     }

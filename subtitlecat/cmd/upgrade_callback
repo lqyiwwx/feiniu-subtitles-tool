@@ -1,5 +1,73 @@
 #!/bin/bash
+# 宿主侧部署：字幕源服务(systemd) + 让飞牛影视官方字幕面板使用让尘字幕助手的字幕
+# 说明：fnOS 第三方应用运行在沙箱，官方应用(trim.media)运行在宿主，两者网络隔离；
+#       官方影视无法直连沙箱内的字幕源服务，因此字幕源服务必须以 systemd 服务运行在宿主。
 
-### This script is called after the user upgrades the application.
+LOG=/vol1/@appdata/subtitlecat/install.log
+DATA=/vol1/@appdata/subtitlecat
+UNIT=/etc/systemd/system/subtitlecat-source.service
+SRC=""
 
+log() { echo "[$(date '+%F %T')] $*" >> "$LOG"; }
+
+log "=== install/upgrade callback begin (host uid=$(id -u)) ==="
+
+# 1) 找到应用目录中的字幕源服务脚本
+APP=""
+for d in /vol1/@appcenter/subtitlecat /usr/local/apps/@appcenter/subtitlecat "$1" "$APP_DIR" "$PKG_PATH"; do
+  [ -n "$d" ] && [ -f "$d/src/subtitle-source-standalone.mjs" ] && APP="$d" && break
+done
+if [ -z "$APP" ]; then
+  log "app dir with subtitle-source-standalone.mjs not found; skip host service setup"
+  exit 0
+fi
+log "app dir: $APP"
+
+# 2) 复制到宿主可见位置并安装 systemd 服务
+mkdir -p "$DATA"
+cp -f "$APP/src/subtitle-source-standalone.mjs" "$DATA/subtitle-source-standalone.mjs" && chmod 755 "$DATA/subtitle-source-standalone.mjs"
+
+cat > "$UNIT" <<'UNIT'
+[Unit]
+Description=SubtitleCat Subtitle Source Service (host side, serves fnOS trim.media subtitle panel)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/vol1/@appdata/subtitlecat
+Environment=SC_DATA_DIR=/vol1/@appdata/subtitlecat
+Environment=SUBTITLE_SOURCE_PORT=8798
+Environment=SUBTITLE_SOURCE_HOST=127.0.0.1
+ExecStart=/var/apps/nodejs_v24/target/bin/node /vol1/@appdata/subtitlecat/subtitle-source-standalone.mjs
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload >/dev/null 2>&1
+systemctl enable subtitlecat-source.service >/dev/null 2>&1
+systemctl restart subtitlecat-source.service >/dev/null 2>&1
+sleep 3
+log "subtitlecat-source.service active=$(systemctl is-active subtitlecat-source.service 2>/dev/null)"
+
+# 3) 让飞牛影视官方字幕面板使用本服务(subtitle_url)，并保留已有其它配置项
+TRIM_CFG=/usr/local/apps/@appcenter/trim.media/config.yaml
+if [ -d /usr/local/apps/@appcenter/trim.media ]; then
+  [ -f "$TRIM_CFG" ] || : > "$TRIM_CFG"
+  grep -q '^subtitle_url:' "$TRIM_CFG" || echo 'subtitle_url: http://127.0.0.1:8798/subtitle/v1' >> "$TRIM_CFG"
+  grep -q '^subtitle_url_mainland:' "$TRIM_CFG" || echo 'subtitle_url_mainland: http://127.0.0.1:8798/subtitle/v1' >> "$TRIM_CFG"
+  grep -q '^subtitle_apikey:' "$TRIM_CFG" || echo 'subtitle_apikey: localtest' >> "$TRIM_CFG"
+  log "trim.media config.yaml updated:"
+  cat "$TRIM_CFG" >> "$LOG"
+  pkill -TERM -f 'trim-media --port=8005' >/dev/null 2>&1
+  sleep 6
+  if ! pgrep -f 'trim-media --port=8005' >/dev/null 2>&1; then
+    cd /usr/local/apps/@appcenter/trim.media && setsid /usr/local/apps/@appcenter/trim.media/trim-media --port=8005 --root=/usr/local/apps/@appdata/trim.media --meta=/vol1/@appmeta/trim.media --static=/usr/local/apps/@appcenter/trim.media --trim-appname=trim.media --trim-username=trim-media --log-dir=/usr/local/apps/@appdata/trim.media/logs >/dev/null 2>&1 </dev/null &
+    sleep 12
+  fi
+  log "trim-media procs=$(pgrep -f 'trim-media --port=8005' | wc -l)"
+fi
+
+log "=== callback done ==="
 exit 0
