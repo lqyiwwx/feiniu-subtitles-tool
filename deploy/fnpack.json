@@ -540,6 +540,17 @@
               "size": 3468582
             }
           }
+        },
+        "1.6.0": {
+          "changelog": "影视链路自愈：应用启动时检测飞牛影视后端 mediasrv 是否可用，不可用则重启影视前端使其重新绑定，消除播放502；同时清理僵死的影视实例，官方多实例时接管自动让位。",
+          "updated_at": "2026-12-08T14:00:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.0/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_160",
+              "size": 0
+            }
+          }
         }
       }
     }

@@ -73,6 +73,33 @@ cleanup_stale_media_instances() {
     rm -f /var/run/trim_media.sock.subtitlecat.staged 2>/dev/null
     return 0
 }
+
+# 检查影视后端 mediasrv 是否可用（不可用时影视前端会返回 502）。
+mediasrv_healthy() {
+    local out
+    out="$("$(find_node)" /var/apps/subtitlecat/scripts/check-mediasrv.cjs 2>/dev/null)"
+    [ "$out" = "OK" ]
+}
+
+# 影视前端 trim-media 会在启动时绑定 mediasrv；若 mediasrv 被重启，前端会一直转发到失效目标导致 502。
+# 这里在接管前检测：mediasrv 不可用则重启 trim-media 让其重新绑定。
+heal_media_pipeline() {
+    if mediasrv_healthy; then
+        return 0
+    fi
+    log_msg "mediasrv unhealthy, restarting trim-media to rebind"
+    pkill -TERM -f 'trim-media --port=8005' 2>/dev/null
+    sleep 4
+    pkill -9 -f 'trim-media --port=8005' 2>/dev/null
+    rm -f /var/run/trim_media.sock 2>/dev/null
+    sleep 2
+    local cmd
+    cmd="/usr/local/apps/@appcenter/trim.media/trim-media --port=8005 --root=/usr/local/apps/@appdata/trim.media --meta=/vol1/@appmeta/trim.media --static=/usr/local/apps/@appcenter/trim.media --trim-appname=trim.media --trim-username=trim-media --log-dir=/usr/local/apps/@appdata/trim.media/logs"
+    setsid $cmd > /dev/null 2>&1 < /dev/null &
+    sleep 10
+    mediasrv_healthy && log_msg "trim-media rebound to mediasrv" || log_msg "trim-media rebind failed"
+    return 0
+}
 start_process() {
     if status; then
         return 0
@@ -92,6 +119,7 @@ start_process() {
     log_msg "started pid $(cat ${PID_FILE})"
     # 飞牛影视多实例互抢 socket 会导致播放 502，接管前先清理僵死实例
     cleanup_stale_media_instances
+    heal_media_pipeline
     if [ -f "${APP_DIR}/src/trim-bridge.js" ]; then
         nohup "$NODE_BIN" src/trim-bridge.js --run >> "${LOG_FILE}" 2>&1 &
         echo $! > "${BRIDGE_PID_FILE}"
