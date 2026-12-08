@@ -64,13 +64,8 @@ cleanup_stale_media_instances() {
     count="$(echo $pids | wc -w)"
     [ "$count" -le 1 ] && return 0
     keep="$(echo $pids | awk '{print $NF}')"
-    log_msg "multiple trim-media instances detected ($count), keeping pid $keep"
-    for p in $pids; do
-        [ "$p" = "$keep" ] && continue
-        kill -TERM "$p" 2>/dev/null && log_msg "terminated stale trim-media pid $p"
-    done
-    sleep 2
-    rm -f /var/run/trim_media.sock.subtitlecat.staged 2>/dev/null
+    # 仅记录，不干预官方影视进程：杀/重启 trim-media 会打断正在进行的转码与播放。
+    log_msg "multiple trim-media instances detected ($count); leaving official processes untouched"
     return 0
 }
 
@@ -87,17 +82,7 @@ heal_media_pipeline() {
     if mediasrv_healthy; then
         return 0
     fi
-    log_msg "mediasrv unhealthy, restarting trim-media to rebind"
-    pkill -TERM -f 'trim-media --port=8005' 2>/dev/null
-    sleep 4
-    pkill -9 -f 'trim-media --port=8005' 2>/dev/null
-    rm -f /var/run/trim_media.sock 2>/dev/null
-    sleep 2
-    local cmd
-    cmd="/usr/local/apps/@appcenter/trim.media/trim-media --port=8005 --root=/usr/local/apps/@appdata/trim.media --meta=/vol1/@appmeta/trim.media --static=/usr/local/apps/@appcenter/trim.media --trim-appname=trim.media --trim-username=trim-media --log-dir=/usr/local/apps/@appdata/trim.media/logs"
-    setsid $cmd > /dev/null 2>&1 < /dev/null &
-    sleep 10
-    mediasrv_healthy && log_msg "trim-media rebound to mediasrv" || log_msg "trim-media rebind failed"
+    log_msg "mediasrv unhealthy; leaving official trim-media untouched (playback first)"
     return 0
 }
 start_process() {

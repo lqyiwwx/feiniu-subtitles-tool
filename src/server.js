@@ -100,6 +100,76 @@ async function runJob() {
 app.get('/api/health', function (req, res) {
   res.json({ ok: true, app: 'subtitlecat', version: APP_VERSION, platform: process.platform, node: process.version, uptime: Math.round(process.uptime()) });
 });
+// ---- 官方字幕源接管开关（默认关闭）----
+// 飞牛影视前端从其应用目录下的 config.yaml 读取 subtitle_url / subtitle_url_mainland / subtitle_apikey；
+// 把 subtitle_url 指向本应用的字幕源服务后，官方字幕面板（手机 APP 与网页端同一链路）即使用让尘字幕助手的字幕。
+// 默认关闭：开启需写入官方配置文件并让影视前端重启，故需显式确认。
+const TRIM_MEDIA_APP_DIR = '/usr/local/apps/@appcenter/trim.media';
+const TRIM_MEDIA_CFG = path.join(TRIM_MEDIA_APP_DIR, 'config.yaml');
+const SUBTITLE_SOURCE_BASE = 'http://127.0.0.1:' + (Number(process.env.PORT) || 8797) + '/subtitle/v1';
+
+function readTrimMediaConfig() {
+  try {
+    const txt = fs.readFileSync(TRIM_MEDIA_CFG, 'utf8');
+    const out = {};
+    for (const line of txt.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z0-9_]+)\s*:\s*(.*)$/);
+      if (m) out[m[1]] = m[2].trim();
+    }
+    return out;
+  } catch (e) { return {}; }
+}
+
+function writeTrimMediaConfig(patch) {
+  const cur = readTrimMediaConfig();
+  const merged = Object.assign({}, cur, patch);
+  const body = Object.keys(merged).map(function (k) { return k + ': ' + merged[k]; }).join('\n') + '\n';
+  fs.writeFileSync(TRIM_MEDIA_CFG, body);
+  return merged;
+}
+
+function subtitleSourceEnabled() {
+  const c = readTrimMediaConfig();
+  return String(c.subtitle_url || '').indexOf('/subtitle/v1') >= 0;
+}
+
+// 让飞牛影视前端重启：结束当前进程，由 fnOS 应用中心检测后自动拉起，避免多实例并存。
+function restartTrimMedia() {
+  try { execFile('pkill', ['-TERM', '-f', 'trim-media --port=8005'], function () {}); } catch (e) {}
+}
+// 官方字幕源接管状态
+app.get('/api/takeover/subtitle-source', function (req, res) {
+  res.json({
+    enabled: subtitleSourceEnabled(),
+    source: SUBTITLE_SOURCE_BASE,
+    configPath: TRIM_MEDIA_CFG,
+    note: '开启后飞牛影视官方字幕面板将使用让尘字幕助手的字幕；需要重启影视前端生效。'
+  });
+});
+
+// 开启/关闭官方字幕源接管
+app.post('/api/takeover/subtitle-source', function (req, res) {
+  const body = req.body || {};
+  const on = body.enabled === true || body.enabled === 'true' || body.enabled === 1;
+  try {
+    if (on) {
+      writeTrimMediaConfig({
+        subtitle_url: SUBTITLE_SOURCE_BASE,
+        subtitle_url_mainland: SUBTITLE_SOURCE_BASE,
+        subtitle_apikey: 'localtest'
+      });
+      restartTrimMedia();
+      res.json({ ok: true, enabled: true, restarted: true });
+    } else {
+      const cur = readTrimMediaConfig();
+      delete cur.subtitle_url; delete cur.subtitle_url_mainland; delete cur.subtitle_apikey;
+      const txt = Object.keys(cur).map(function (k) { return k + ': ' + cur[k]; }).join('\n') + '\n';
+      fs.writeFileSync(TRIM_MEDIA_CFG, txt);
+      restartTrimMedia();
+      res.json({ ok: true, enabled: false, restarted: true });
+    }
+  } catch (e) { res.status(500).json({ ok: false, error: String((e && e.message) || e) }); }
+});
 app.get('/api/takeover/status', async function (req, res) {
   const cfg = loadConfig();
   const flags = cfg.takeover || { enabled: true, search: true, download: true };
