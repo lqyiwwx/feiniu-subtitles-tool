@@ -183,23 +183,19 @@
           }
         },
         "1.3.1": {
-          "changelog": "再次修复页面初始化：恢复被误删的 loadConfig；并将初始化回归守卫接入 CI，构建时自动校验关键函数，防止坏包发布。",
-          "updated_at": "2026-12-07T22:50:00+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.1/subtitlecat.fpk",
-              "sha256": "4f339f1312b3b56b83c9407ff60dbb23049ee7a3053af54dc61d67208b9908f1",
-              "size": 3464234
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.1/subtitlecat.fpk"
             }
           }
         },
-        "1.3.0": {
+        "1.3.1": {
           "changelog": "完美接管飞牛影视字幕搜索与下载：官方字幕API响应与飞牛官方结构完全一致(msg空/code:0/data.lan/data.subtitles)，手机端(Flutter APP)与网页端共用同一socket均生效；PID单实例锁防止多进程争抢socket影响播放。",
           "updated_at": "2026-12-08T13:00:00+08:00",
           "packages": {
             "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.0/subtitlecat.fpk",
-              "sha256": "PLACEHOLDER_SHA_130",
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.3.1/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_131",
               "size": 0
             }
           }
