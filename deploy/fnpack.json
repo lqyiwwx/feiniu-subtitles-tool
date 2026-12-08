@@ -434,6 +434,17 @@
               "size": 3464632
             }
           }
+        },
+        "1.4.0": {
+          "changelog": "接管搜索结果显示已下载状态与本地字幕文件名；强化官方字幕按钮hook(MutationObserver+广selector+多语言)，兼容手机端H5。",
+          "updated_at": "2026-12-08T10:00:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.4.0/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_140",
+              "size": 0
+            }
+          }
         }
       }
     }
