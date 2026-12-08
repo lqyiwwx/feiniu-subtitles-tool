@@ -518,6 +518,17 @@
               "size": 3467805
             }
           }
+        },
+        "1.5.8": {
+          "changelog": "接管策略改为保守模式：启动时接管官方socket实现字幕接管，一旦检测到官方重建socket立即让位恢复官方，播放永不受影响；PID单实例锁防止多进程争抢。",
+          "updated_at": "2026-12-08T13:20:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.8/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_158",
+              "size": 0
+            }
+          }
         }
       }
     }

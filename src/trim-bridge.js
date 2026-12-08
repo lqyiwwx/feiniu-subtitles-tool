@@ -8,8 +8,11 @@ import { loadConfig } from './config.js';
 import { baseOf, extOf, isSubtitle, detectSubtitleLang } from './naming.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SOCKET_CANDIDATES = ['/var/run/trim_media.sock', '/var/run/mediasrv.socket', '/run/trim_media.sock'];
-const LISTEN = process.env.TRIM_MEDIA_SOCKET || SOCKET_CANDIDATES.find(function (p) { try { return fs.existsSync(p); } catch (e) { return false; } }) || '/var/run/trim_media.sock';
+// 保守接管模式：启动时把官方 socket 换名到 upstream，我们监听原路径实现字幕接管；
+// 一旦发现官方重建了 socket（inode 变化），立即让位恢复官方，保证播放永不受影响。
+// 宁可暂时失去字幕接管，也绝不打断用户播放。
+const OFFICIAL_SOCKET = process.env.TRIM_MEDIA_SOCKET || '/var/run/trim_media.sock';
+const LISTEN = OFFICIAL_SOCKET;
 const UPSTREAM = process.env.TRIM_MEDIA_SOCKET_UPSTREAM || (LISTEN.replace(/\/[^/]*$/, '') + '/trim_media_upstream.sock');
 const STATE_DIR = process.env.SC_DATA_DIR || process.env.TRIM_PKGVAR || path.join(process.cwd(), 'data');
 const LOG_FILE = path.join(STATE_DIR, 'trim-bridge.log');
@@ -492,15 +495,19 @@ function handleRequest(req, res) {
   }
   if (isBridgePath(u)) return handleBridge(req, res, u);
   // 接管官方字幕搜索：飞牛影视原生UI直接显示我们的字幕（网页端+手机端）
-  if (req.method === 'POST' && /\/api\/v1\/subtitle\/search(?:\?|$)/.test(u)) {
+  if (req.method === 'POST' && /\/(?:v\/)?api\/v1\/subtitle\/search(?:\?|$)/.test(u)) {
     if (handleOfficialSubtitleSearch(req, res)) return;
   }
-  if (req.method === 'POST' && /\/api\/v1\/subtitle\/download(?:\?|$)/.test(u)) {
+  if (req.method === 'POST' && /\/(?:v\/)?api\/v1\/subtitle\/download(?:\?|$)/.test(u)) {
     if (handleOfficialSubtitleDownload(req, res)) return;
   }
   if (isDownloadUrl(u)) {
     const guid = downloadGuid(u);
     if (guid.indexOf(SUB_PREFIX) === 0) return serveSubtitle(req, res, guid);
+    return proxyRaw(req, res);
+  }
+  // 字幕轨列表接口也走我们（便于客户端显示已下载的字幕）
+  if (/\/(?:v\/)?api\/v1\/subtitle\/(?:list|mark)(?:\?|$)/.test(u)) {
     return proxyRaw(req, res);
   }
   if (isStreamUrl(u)) return proxyStream(req, res);
@@ -531,18 +538,23 @@ function readSocketMeta() {
 const STAGED = LISTEN + '.subtitlecat.staged';
 function ensureListener() {
   if (!takeoverEnabled()) { stopListener(); takeoverActive = false; return; }
-  if (currentSocketIsOurs()) { takeoverActive = true; return; }
-  if (takeoverRetryAt && Date.now() < takeoverRetryAt) return;
-  takeoverRetryAt = 0;
-  // 官方 socket 不存在时不猜测，等待影视后端就绪
-  if (!fs.existsSync(LISTEN) && !fs.existsSync(UPSTREAM)) {
-    const w = 'waiting:' + LISTEN;
-    if (lastTakeoverError !== w) { log('waiting for official socket at ' + LISTEN); lastTakeoverError = w; }
-    takeoverActive = false;
+  if (currentSocketIsOurs()) {
+    // 官方重建 socket（inode 变化）时主动让位：把官方 socket 换回原位，播放优先
+    try {
+      const cur = fs.statSync(LISTEN).ino;
+      if (cur !== listenerIno) {
+        log('official socket rebuilt (ino ' + cur + ' != ours ' + listenerIno + '), yielding to official');
+        stopListener();
+        takeoverActive = false;
+        takeoverRetryAt = Date.now() + 60000;
+      } else takeoverActive = true;
+    } catch (e) {}
     return;
   }
+  if (takeoverRetryAt && Date.now() < takeoverRetryAt) return;
+  takeoverRetryAt = 0;
   if (server) { try { server.close(); } catch (e) {} server = null; listenerIno = 0; }
-  // 步骤1：先在暂存 socket 上监听，确认可用
+  // 暂存 socket 上先监听，确认可用后再原子换名
   const s = http.createServer(handleRequest);
   s.on('upgrade', handleUpgrade);
   s.on('clientError', function (err, sock) { try { sock.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch (e) {} });
@@ -552,9 +564,9 @@ function ensureListener() {
     takeoverActive = false;
     if (server === s) { server = null; listenerIno = 0; }
   });
+  const STAGED = LISTEN + '.subtitlecat.staged';
   try { if (fs.existsSync(STAGED)) fs.unlinkSync(STAGED); } catch (e) {}
   s.listen(STAGED, function () {
-    // 步骤2：暂存就绪后，原子换名：官方 -> upstream，暂存 -> 官方
     try {
       if (fs.existsSync(LISTEN)) {
         readSocketMeta();
@@ -570,32 +582,32 @@ function ensureListener() {
       log('takeover OK: ' + LISTEN + ' -> ' + UPSTREAM + ' mode=666 ino=' + listenerIno);
     } catch (e) {
       const key = (e.code || '') + ':' + e.message;
-      if (key !== lastTakeoverError) { log('takeover swap failed', e.message); lastTakeoverError = key; }
+      if (key !== lastTakeoverError) { log('listen setup failed', e.message); lastTakeoverError = key; }
       takeoverActive = false;
-      takeoverRetryAt = Date.now() + 30000;
+      takeoverRetryAt = Date.now() + 10000;
       try { s.close(); } catch (x) {}
       try { if (fs.existsSync(STAGED)) fs.unlinkSync(STAGED); } catch (x) {}
     }
   });
 }
 function stopListener() {
-  try { if (fs.existsSync(STAGED)) fs.unlinkSync(STAGED); } catch (e) {}
   const ino = listenerIno;
   listenerIno = 0;
   if (server) { try { server.close(); } catch (e) {} server = null; }
+  // 删除我们自己的 socket（仅当仍是我们占用）
   try {
     if (ino && fs.existsSync(LISTEN)) {
       const st = fs.statSync(LISTEN);
       if (st.ino === ino) fs.unlinkSync(LISTEN);
     }
   } catch (e) {}
+  // 把官方 socket 换回原路径，让播放立刻恢复
   try {
-    if (fs.existsSync(UPSTREAM)) {
-      if (fs.existsSync(LISTEN)) fs.unlinkSync(LISTEN);
+    if (fs.existsSync(UPSTREAM) && !fs.existsSync(LISTEN)) {
       fs.renameSync(UPSTREAM, LISTEN);
       log('restored official socket ' + LISTEN);
     }
-  } catch (e) { log('restore socket failed', e.message); }
+  } catch (e) { log('restore official socket failed', e.message); }
 }
 
 function findMediaStatic() {

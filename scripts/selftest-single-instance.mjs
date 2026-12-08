@@ -10,5 +10,8 @@ ok('存活进程检查',src.includes('process.kill(oldPid, 0)'));
 ok('已有实例则退出',src.includes('another bridge alive'));
 ok('启动时写PID',src.includes('fs.writeFileSync(PID_FILE, String(process.pid))'));
 ok('shutdown清理PID',src.includes("fs.unlinkSync(PID_FILE)"));
+ok('官方重建即让位',src.includes('official socket rebuilt')&&src.includes('yielding to official'));
+ok('让位时恢复官方socket',src.includes('restored official socket')&&src.includes('fs.renameSync(UPSTREAM, LISTEN)'));
+ok('不反复抢占(60s退避)',src.includes('takeoverRetryAt = Date.now() + 60000'));
 console.log('PASS='+pass+' FAIL='+fail);
 process.exit(fail?1:0);
