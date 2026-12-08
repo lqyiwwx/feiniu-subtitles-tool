@@ -45,10 +45,10 @@ let sharedGuid='';
   ok('搜索请求被拦截',consumed===true);
   ok('调用了应用/api/search',appCalls.some(c=>c.path==='/api/search'&&c.method==='POST'),JSON.stringify(appCalls));
   let j={};try{j=JSON.parse(res.body)}catch(e){}
-  ok('返回官方格式code=0',j.code===0,res.body.slice(0,150));
-  ok('返回data.subtitles数组',Array.isArray(j.data&&j.data.subtitles),res.body.slice(0,150));
-  ok('字幕条目有sc:guid',j.data&&j.data.subtitles&&j.data.subtitles[0]&&String(j.data.subtitles[0].guid).indexOf('sc:')===0);
-  sharedGuid=(j.data&&j.data.subtitles&&j.data.subtitles[0]&&j.data.subtitles[0].guid)||'';
+  ok('成功响应无code包装(带code会被当网络异常)',!Object.prototype.hasOwnProperty.call(j,'code'),res.body.slice(0,150));
+  ok('直接返回subtitles数组',Array.isArray(j.subtitles),res.body.slice(0,150));
+  ok('字幕条目有sc:guid',j.subtitles&&j.subtitles[0]&&String(j.subtitles[0].guid).indexOf('sc:')===0);
+  sharedGuid=(j.subtitles&&j.subtitles[0]&&j.subtitles[0].guid)||'';
 }
 
 // 场景2：下载拦截 - guid 为 sc: 时调我们 /api/download
@@ -64,7 +64,7 @@ let sharedGuid='';
     ok('下载请求被拦截',consumed===true);
     ok('调用了应用/api/download',appCalls.some(c=>c.path==='/api/download'),JSON.stringify(appCalls));
     let dj={};try{dj=JSON.parse(dres.body)}catch(e){}
-    ok('返回官方成功格式code=0',dj.code===0,dres.body.slice(0,150));
+    ok('下载成功响应无code包装',!Object.prototype.hasOwnProperty.call(dj,'code'),dres.body.slice(0,150));
   }
 }
 console.log('PASS='+pass+' FAIL='+fail);

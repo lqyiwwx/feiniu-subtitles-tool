@@ -413,15 +413,15 @@ function handleOfficialSubtitleSearch(req, res) {
       } catch (e) {}
     }
     const base = codeFromBase(media.base || media.name);
-    if (!base) { sendJson(res, 200, { code: 0, msg: 'ok', data: { subtitles: [] } }); return; }
+    if (!base) { sendJson(res, 200, { subtitles: [] }); return; }
     const dir = media.dir || '';
     appApiJson('POST', '/api/search', { query: base, dir: dir, base: media.base || '' }).then(function (r) {
       const rows = (r && r.results) || [];
       const subs = toOfficialSubtitles(rows);
       if (subs.length) saveIndex();
       log('official subtitle/search intercepted: query=' + base + ' count=' + subs.length);
-      sendJson(res, 200, { code: 0, msg: 'ok', data: { subtitles: subs } });
-    }).catch(function (e) { sendJson(res, 200, { code: 0, msg: 'ok', data: { subtitles: [] } }); });
+      sendJson(res, 200, { subtitles: subs });
+    }).catch(function (e) { sendJson(res, 200, { subtitles: [] }); });
   });
   return true;
 }
@@ -447,7 +447,7 @@ function handleOfficialSubtitleDownload(req, res) {
     const base = subObj.base || media.base || '';
     appApiJson('POST', '/api/download', { href: rec.href, dir: dir, base: base, tag: '', onExisting: 'rename-old' }).then(function (r) {
       log('official subtitle/download intercepted: ' + base + ' -> ' + (r && r.fileName || 'ok'));
-      sendJson(res, 200, { code: 0, msg: 'ok', data: r || {} });
+      sendJson(res, 200, r || { ok: true });
     }).catch(function (e) { sendJson(res, 200, { code: 5000, msg: e.message, data: null }); });
   });
   return true;

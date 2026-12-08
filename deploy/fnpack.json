@@ -456,6 +456,17 @@
               "size": 3466544
             }
           }
+        },
+        "1.5.1": {
+          "changelog": "修复官方字幕搜索提示网络异常：飞牛前端把任何含code字段的响应当错误，改为直接返回字幕数据（去掉code/msg/data包装）。",
+          "updated_at": "2026-12-08T10:30:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.1/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_151",
+              "size": 0
+            }
+          }
         }
       }
     }
