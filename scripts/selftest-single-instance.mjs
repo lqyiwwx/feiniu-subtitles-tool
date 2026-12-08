@@ -13,5 +13,8 @@ ok('shutdown清理PID',src.includes("fs.unlinkSync(PID_FILE)"));
 ok('官方重建即让位',src.includes('official socket rebuilt')&&src.includes('yielding to official'));
 ok('让位时恢复官方socket',src.includes('restored official socket')&&src.includes('fs.renameSync(UPSTREAM, LISTEN)'));
 ok('不反复抢占(60s退避)',src.includes('takeoverRetryAt = Date.now() + 60000'));
+ok('检测官方trim-media进程数',src.includes('function officialMediaProcessCount')&&src.includes('trim-media --port'));
+ok('多实例时不接管',src.includes('mediaProcs > 1')&&src.includes('skipping takeover'));
+ok('多实例退避15s',src.includes('takeoverRetryAt = Date.now() + 15000'));
 console.log('PASS='+pass+' FAIL='+fail);
 process.exit(fail?1:0);

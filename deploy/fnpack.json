@@ -529,6 +529,17 @@
               "size": 3467715
             }
           }
+        },
+        "1.5.9": {
+          "changelog": "自愈修复播放502：应用启动时自动清理僵死的飞牛影视实例（多实例互抢socket导致nginx连接被拒）；官方多实例时接管自动让位，字幕搜索与下载保持可用。",
+          "updated_at": "2026-12-08T13:45:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.9/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_159",
+              "size": 0
+            }
+          }
         }
       }
     }

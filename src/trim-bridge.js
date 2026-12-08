@@ -27,6 +27,20 @@ const APP_VERSION = (function () {
   catch (e) { return '1.0.4'; }
 })();
 const BRIDGE_PREFIX = '/v/__subtitlecat';
+// 官方 trim-media 实例数：>1 说明官方在重建 socket（多实例互抢），此时不接管，播放优先
+function officialMediaProcessCount() {
+  try {
+    let n = 0;
+    for (const name of fs.readdirSync('/proc')) {
+      if (!/^\d+$/.test(name)) continue;
+      try {
+        const cmd = fs.readFileSync(path.join('/proc', name, 'cmdline'), 'utf8').replace(/\0/g, ' ');
+        if (/trim-media --port/.test(cmd)) n++;
+      } catch (e) {}
+    }
+    return n;
+  } catch (e) { return 0; }
+}
 function takeoverFlags() { try { var c = loadConfig() || {}, t = c.takeover || {}; return { enabled: t.enabled !== false, search: t.search !== false, download: t.download !== false }; } catch (e) { return { enabled: true, search: true, download: true }; } }
 function takeoverEnabled() { return takeoverFlags().enabled; }
 const SUB_PREFIX = 'sc:';
@@ -553,6 +567,15 @@ function ensureListener() {
   }
   if (takeoverRetryAt && Date.now() < takeoverRetryAt) return;
   takeoverRetryAt = 0;
+  // 官方多实例时官方 socket 正在重建，此时不接管，避免反复抢占影响播放
+  const mediaProcs = officialMediaProcessCount();
+  if (mediaProcs > 1) {
+    const w = 'multi-official:' + mediaProcs;
+    if (lastTakeoverError !== w) { log('official trim-media has ' + mediaProcs + ' instances, skipping takeover (playback first)'); lastTakeoverError = w; }
+    takeoverActive = false;
+    takeoverRetryAt = Date.now() + 15000;
+    return;
+  }
   if (server) { try { server.close(); } catch (e) {} server = null; listenerIno = 0; }
   // 暂存 socket 上先监听，确认可用后再原子换名
   const s = http.createServer(handleRequest);

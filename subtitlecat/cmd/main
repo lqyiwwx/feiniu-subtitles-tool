@@ -54,6 +54,25 @@ status() {
     return 1
 }
 
+
+# 清理僵死的飞牛影视实例：官方 trim-media 存在多个实例时会互抢 socket，
+# 导致 nginx 连接被拒（502）与字幕接管反复抢占。保留最新实例，其余清理掉。
+cleanup_stale_media_instances() {
+    local pids count keep p
+    pids="$(pgrep -f 'trim-media --port=8005' 2>/dev/null | tr '\n' ' ')"
+    [ -z "$pids" ] && return 0
+    count="$(echo $pids | wc -w)"
+    [ "$count" -le 1 ] && return 0
+    keep="$(echo $pids | awk '{print $NF}')"
+    log_msg "multiple trim-media instances detected ($count), keeping pid $keep"
+    for p in $pids; do
+        [ "$p" = "$keep" ] && continue
+        kill -TERM "$p" 2>/dev/null && log_msg "terminated stale trim-media pid $p"
+    done
+    sleep 2
+    rm -f /var/run/trim_media.sock.subtitlecat.staged 2>/dev/null
+    return 0
+}
 start_process() {
     if status; then
         return 0
@@ -71,6 +90,8 @@ start_process() {
         return 1
     fi
     log_msg "started pid $(cat ${PID_FILE})"
+    # 飞牛影视多实例互抢 socket 会导致播放 502，接管前先清理僵死实例
+    cleanup_stale_media_instances
     if [ -f "${APP_DIR}/src/trim-bridge.js" ]; then
         nohup "$NODE_BIN" src/trim-bridge.js --run >> "${LOG_FILE}" 2>&1 &
         echo $! > "${BRIDGE_PID_FILE}"
