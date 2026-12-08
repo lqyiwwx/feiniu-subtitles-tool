@@ -28,6 +28,17 @@
       "is_docker": false,
       "service_port": "8797",
       "releases": {
+        "1.6.5": {
+          "changelog": "字幕源服务增加请求日志(便于确认官方字幕面板确实在调用让尘字幕助手的字幕源)；fnpack 源规范加固：版本按降序排列、updated_at 单调递增、补齐 v1.3.1 包校验信息。",
+          "updated_at": "2026-12-07T20:33:20+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.5/subtitlecat.fpk",
+              "sha256": "9c03055416d266b80814a1dd956414552e22fa2f3c5b5c01546a482ee8128fd2",
+              "size": 3474889
+            }
+          }
+        },
         "1.6.4": {
           "changelog": "字幕接管能力落地：实现飞牛影视API签名器(src/fnos-auth.js)与官方字幕源兼容服务(src/subtitle-source.js, GET|POST /subtitle/v1/search)。把飞牛影视的 subtitle_url 指向本服务后，官方字幕面板(手机APP与网页端共用同一链路)即使用让尘字幕助手的字幕。",
           "updated_at": "2026-12-07T20:18:20+08:00",
@@ -596,17 +607,6 @@
               "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.0.3/subtitlecat.fpk",
               "sha256": "c976bb5206d95e87237b69aa01956112a1cd905607249887d243a421b9f22abe",
               "size": 46768672
-            }
-          }
-        },
-        "1.6.5": {
-          "changelog": "字幕源服务增加请求日志(便于确认官方字幕面板确实在调用让尘字幕助手的字幕源)；fnpack 源规范加固：版本按降序排列、updated_at 单调递增、补齐 v1.3.1 包校验信息。",
-          "updated_at": "2026-12-08T17:00:00+08:00",
-          "packages": {
-            "x86": {
-              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.5/subtitlecat.fpk",
-              "sha256": "9c03055416d266b80814a1dd956414552e22fa2f3c5b5c01546a482ee8128fd2",
-              "size": 3474889
             }
           }
         }
