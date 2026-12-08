@@ -373,7 +373,8 @@ function toOfficialSubtitles(rows) {
     const guid = SUB_PREFIX + 's' + crypto.createHash('sha1').update(String(r.href || r.url || r.name || i)).digest('hex').slice(0, 20);
     // 记录 guid -> href，供下载使用
     subtitleIndex.set(guid, { guid: guid, href: r.href || '', url: r.url || '', name: r.name || '', title: r.name || '', at: new Date().toISOString(), remote: true });
-    const lang = /zh|cn|chi/i.test(String(r.name || '')) ? 'chi' : 'eng';
+    // 与主软件一致：中文优先，统一标为中文轨
+    const lang = 'chi';
     return {
       guid: guid,
       trim_id: guid,
@@ -413,15 +414,16 @@ function handleOfficialSubtitleSearch(req, res) {
       } catch (e) {}
     }
     const base = codeFromBase(media.base || media.name);
-    if (!base) { sendJson(res, 200, { subtitles: [] }); return; }
+    if (!base) { sendJson(res, 200, { subtitles: [], data: { subtitles: [] } }); return; }
     const dir = media.dir || '';
     appApiJson('POST', '/api/search', { query: base, dir: dir, base: media.base || '' }).then(function (r) {
       const rows = (r && r.results) || [];
       const subs = toOfficialSubtitles(rows);
       if (subs.length) saveIndex();
       log('official subtitle/search intercepted: query=' + base + ' count=' + subs.length);
-      sendJson(res, 200, { subtitles: subs });
-    }).catch(function (e) { sendJson(res, 200, { subtitles: [] }); });
+      // 双份返回：兼容官方不同拦截器读取 subtitles 或 data.subtitles
+      sendJson(res, 200, { subtitles: subs, data: { subtitles: subs } });
+    }).catch(function (e) { sendJson(res, 200, { subtitles: [], data: { subtitles: [] } }); });
   });
   return true;
 }

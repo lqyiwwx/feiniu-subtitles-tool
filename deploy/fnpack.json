@@ -467,6 +467,17 @@
               "size": 3465646
             }
           }
+        },
+        "1.5.2": {
+          "changelog": "修复官方字幕面板显示未搜索到：响应同时提供subtitles与data.subtitles两种结构兼容官方读取，字幕统一标记中文轨（与主软件中文优先一致）。",
+          "updated_at": "2026-12-08T10:40:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.2/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_152",
+              "size": 0
+            }
+          }
         }
       }
     }
