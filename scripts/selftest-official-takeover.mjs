@@ -48,7 +48,7 @@ let sharedGuid='';
   ok('成功响应无code包装',!Object.prototype.hasOwnProperty.call(j,'code'),res.body.slice(0,150));
   ok('顶层subtitles数组',Array.isArray(j.subtitles),res.body.slice(0,150));
   ok('data.subtitles数组(官方读取路径)',Array.isArray(j.data&&j.data.subtitles),res.body.slice(0,150));
-  ok('字幕标为中文',j.subtitles&&j.subtitles[0]&&j.subtitles[0].language==='chi',JSON.stringify(j.subtitles&&j.subtitles[0]));
+  ok('字幕标为中文',j.subtitles&&j.subtitles[0]&&/zh|chi/i.test(j.subtitles[0].language),JSON.stringify(j.subtitles&&j.subtitles[0]));
   ok('字幕条目有sc:guid',j.subtitles&&j.subtitles[0]&&String(j.subtitles[0].guid).indexOf('sc:')===0);
   sharedGuid=(j.subtitles&&j.subtitles[0]&&j.subtitles[0].guid)||'';
 }

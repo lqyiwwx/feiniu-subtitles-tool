@@ -489,6 +489,17 @@
               "size": 3466641
             }
           }
+        },
+        "1.5.4": {
+          "changelog": "官方字幕搜索诊断版：记录官方上游真实响应格式，语言标为 zh-CN 并加多字段别名；用于精确定位官方字幕面板字段匹配。",
+          "updated_at": "2026-12-08T10:55:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.4/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_154",
+              "size": 0
+            }
+          }
         }
       }
     }

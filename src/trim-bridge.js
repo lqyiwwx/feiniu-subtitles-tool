@@ -373,14 +373,17 @@ function toOfficialSubtitles(rows) {
     const guid = SUB_PREFIX + 's' + crypto.createHash('sha1').update(String(r.href || r.url || r.name || i)).digest('hex').slice(0, 20);
     // 记录 guid -> href，供下载使用
     subtitleIndex.set(guid, { guid: guid, href: r.href || '', url: r.url || '', name: r.name || '', title: r.name || '', at: new Date().toISOString(), remote: true });
-    // 与主软件一致：中文优先，统一标为中文轨
-    const lang = 'chi';
+    // 与主软件一致：中文优先；用请求的语言代码，兼容官方语言匹配
+    const lang = 'zh-CN';
     return {
       guid: guid,
       trim_id: guid,
       subtitle_guid: guid,
       index: 9000 + i,
       language: lang,
+      lang: lang,
+      language_code: lang,
+      is_zh: 1,
       codec_type: 'subtitle',
       codec_name: 'subrip',
       format: 'srt',
@@ -425,6 +428,16 @@ function handleOfficialSubtitleSearch(req, res) {
       const subs = toOfficialSubtitles(rows);
       if (subs.length) saveIndex();
       log('official subtitle/search intercepted: query=' + base + ' count=' + subs.length);
+      // 诊断：转发同样请求到官方上游，记录真实响应格式（仅前600字符）
+      try {
+        const probeHeaders = filterHeaders(req.headers); probeHeaders['accept-encoding'] = 'identity';
+        const preq = http.request({ socketPath: UPSTREAM, path: req.url, method: req.method, headers: probeHeaders }, function (pres) {
+          const cs = []; pres.on('data', function (c) { cs.push(c); });
+          pres.on('end', function () { log('OFFICIAL_SEARCH_UPSTREAM status=' + pres.statusCode + ' body=' + Buffer.concat(cs).toString('utf8').slice(0, 600)); });
+        });
+        preq.on('error', function () {});
+        preq.end(JSON.stringify(body));
+      } catch (e) {}
       // 双份返回：兼容官方不同拦截器读取 subtitles 或 data.subtitles
       sendJson(res, 200, { subtitles: subs, data: { subtitles: subs } });
     }).catch(function (e) { sendJson(res, 200, { subtitles: [], data: { subtitles: [] } }); });
