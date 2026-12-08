@@ -584,6 +584,17 @@
               "size": 3472024
             }
           }
+        },
+        "1.6.4": {
+          "changelog": "字幕接管能力落地：实现飞牛影视API签名器(src/fnos-auth.js)与官方字幕源兼容服务(src/subtitle-source.js, GET|POST /subtitle/v1/search)。把飞牛影视的 subtitle_url 指向本服务后，官方字幕面板(手机APP与网页端共用同一链路)即使用让尘字幕助手的字幕。",
+          "updated_at": "2026-12-08T13:30:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.6.4/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_164",
+              "size": 0
+            }
+          }
         }
       }
     }

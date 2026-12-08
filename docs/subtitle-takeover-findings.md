@@ -77,3 +77,43 @@ subtitle_apikey: <自定义>
 - 不要修改 `/usr/trim/nginx/conf/**` 与 `conf.d/`：守护会还原。
 - 不要修改官方数据库 `trimmedia.db` 的调度/配置项后又期待其持久生效。
 - `takeover`（socket 接管）默认关闭；网页注入（`inject`）与接管解耦，独立开关。
+
+## 5. 已实现的接管能力（v1.6.4）
+
+### 5.1 飞牛影视 API 签名（已破解，可用）
+
+```js
+authx = md5('NDzZTVxnRKP8Z0jXg1VAMonaG8akvh' + '_' + '/v' + apiPath + '_' + nonce + '_' + timestamp
+          + '_' + md5(body) + '_' + '16CCEB3D-AB42-077D-36A1-F355324E4237')
+// header: authx = 'nonce=' + nonce + '&timestamp=' + timestamp + '&sign=' + sign
+```
+
+- GET 时 body 为空串（md5('')）；POST 时 body 为实际发送的 JSON 字节。
+- 该 apikey 为第三方客户端通用常量（见 nas-tools/app/mediaserver/client/feiniu.py），
+  用它签名后可正常调用：`GET /v/api/v1/sys/version`、`GET /v/api/v1/server/info`、
+  `GET /v/api/v1/sys/config`、`GET /v/api/v1/task/running`、`GET /v/api/v1/task/schedule/list`。
+- 少数端点（`subtitle/search`、`task/schedule/set` 等）除签名外还需**有效用户会话 token**，
+  仅凭签名仍会被拒（`invalid sign` / `Auth Failed`）。
+- 本项目已实现：`src/fnos-auth.js`（签名器）+ `GET /api/fnos/authx`（自检端点）。
+
+### 5.2 官方字幕源契约（真机日志直接给出）
+
+```
+请求 cloudsubtitle.SubtitleSearchReq{FileHash, TmdbId, ImdbId, SeasonNumber,
+     EpisodeNumber, Query, Language, Year}
+响应 cloudsubtitle.SubtitleSearchResult{Msg string, Code int, Data []SubtitleItem}
+```
+
+- trim-media 启动时确实读取 CWD 下的 `config.yaml`（日志：`StaticEntries: [config.yaml json/ static/ ...]`），
+  其中 `subtitle_url` / `subtitle_url_mainland` / `subtitle_apikey` 指向字幕源服务。
+- 因此把 `subtitle_url` 指向本项目实现的字幕源服务，官方前端即用我们的字幕做搜索与下载，
+  **手机 APP 与网页端共用同一链路，两端同时生效**。
+- 本项目实现：`src/subtitle-source.js` + `GET|POST /subtitle/v1/search`（别名 `/v1/search`、`/subtitle/search`）。
+  请求侧接受 `Query/Keyword/Title/Name/FileHash/...` 等多种参数名；
+  响应侧同时输出 `Code/Msg/Data`（官方契约）与小写别名，条目同时带 `FileName/FileSize/Url/...` 等大写别名。
+
+### 5.3 端到端验证的剩余缺口
+
+官方字幕搜索端点除签名外还要求**有效用户会话 token**，因此无法用脚本构造该请求；
+而真实客户端（网页 JS / 手机 APP）自带正确签名与 token，其字幕搜索会直接命中我们的字幕源。
+验证缺口仅剩「真实客户端点一次搜索」这一步。

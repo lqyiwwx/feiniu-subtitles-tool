@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig, saveConfig, bootstrapScanRoots } from './config.js';
 import { testProxy } from './neta.js';
 import { searchAll, getDetail } from './subtitlecat.js';
+import { handleSubtitleSource } from './subtitle-source.js';
+import { fnosAuthx } from './fnos-auth.js';
 import { scanFolder, listSubtitles, subtitlesForVideo, SKIP_DIRS } from './scan.js';
 import { addHistory, listHistory, downloadedSourceIds, downloadedSourceMap, findHistoryById, updateHistoryRecord, normPath, historyForVideo } from './history.js';
 import { baseOf, extOf, isVideo, detectSubtitleLang } from './naming.js';
@@ -256,6 +258,17 @@ app.get('/api/subtitles', function (req, res) {
     });
     res.json({ dir: dir, base: base, local: local, online: online, searchHrefById: online.reduce(function (m, h) { if (h.id && h.sourceHref) m[h.id] = h.sourceHref; return m; }, {}) });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// 官方字幕源服务兼容端点：把飞牛影视的 subtitle_url 指向本服务，官方字幕面板即使用我们的字幕。
+app.all(['/subtitle/v1/search', '/v1/search', '/subtitle/search'], async function (req, res) {
+  try { await handleSubtitleSource(req, res); } catch (e) { res.status(500).json({ code: 5000, msg: String((e && e.message) || e) }); }
+});
+
+// 飞牛影视 API 签名（authx）自检
+app.get('/api/fnos/authx', function (req, res) {
+  const p = String(req.query.path || '/v/api/v1/sys/version');
+  res.json({ path: p, authx: fnosAuthx(p, '') });
 });
 
 app.post('/api/search', async function (req, res) {

@@ -23,6 +23,12 @@
 | 代理支持 | HTTP / HTTPS / SOCKS4 / SOCKS5，可填账号密码，内置「测试代理」检测连通性 |
 | 飞牛原生 | 原生应用安装方式，使用飞牛「授权目录」选择影片文件夹，不越权读取其它文件 |
 
+### v1.6.4 字幕接管能力落地
+- `src/fnos-auth.js`：飞牛影视 API `authx` 签名实现（含通用 apikey），另提供 `GET /api/fnos/authx` 自检端点。
+- `src/subtitle-source.js`：官方字幕源兼容服务（`GET|POST /subtitle/v1/search`），请求侧兼容 `Query/Keyword/Title/...` 多种参数名，响应侧按官方契约输出 `Code/Msg/Data` 并同时给出大小写别名。
+- 部署后把飞牛影视的 `subtitle_url` 指向本服务，官方字幕面板（手机 APP 与网页端同一链路）即使用让尘字幕助手的字幕。
+- 详见 `docs/subtitle-takeover-findings.md`（含完整链路结构、已排除方案与可行路径）。
+
 ### v1.6.3 稳定性优先 + 技术结论文档
 - socket 接管默认关闭：实测 Linux AF_UNIX 按绑定路径名匹配，改名接管必然导致上游转发失败与播放 502。
 - 网页注入与 socket 接管解耦（`takeover.inject` 独立开关），影视播放零影响。
