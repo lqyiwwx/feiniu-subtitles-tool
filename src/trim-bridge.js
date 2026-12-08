@@ -16,6 +16,7 @@ const LOG_FILE = path.join(STATE_DIR, 'trim-bridge.log');
 const INDEX_FILE = path.join(STATE_DIR, 'subtitle-index.json');
 const LAST_FILE = path.join(STATE_DIR, 'last-media.json');
 const HEARTBEAT_FILE = path.join(STATE_DIR, 'inject-heartbeat.json');
+const GUID_MAP_FILE = path.join(STATE_DIR, 'media-guid-map.json');
 const APP_PORT = Number(process.env.PORT || process.env.APP_PORT || process.env.TRIM_SERVICE_PORT || 8797);
 const APP_VERSION = (function () {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || '1.0.4'; }
@@ -212,6 +213,13 @@ function enhanceStream(json) {
       at: new Date().toISOString()
     };
     saveLast();
+    // 持久化 mediaGuid -> 影片信息，供官方字幕搜索拦截映射番号
+    try {
+      let gm = {};
+      try { gm = JSON.parse(fs.readFileSync(GUID_MAP_FILE, 'utf8')) || {}; } catch (e) {}
+      const mg = v.media_guid || d.media_guid || '';
+      if (mg) { gm[mg] = { dir: lastMedia.dir, base: lastMedia.base, name: lastMedia.name, path: lastMedia.path }; fs.writeFileSync(GUID_MAP_FILE, JSON.stringify(gm)); }
+    } catch (e) {}
   }
   const streams = Array.isArray(d.subtitle_streams) ? d.subtitle_streams : [];
   const added = addSiblingSubtitles(fp, streams);
@@ -343,6 +351,108 @@ function handleBridge(req, res, u) {
   return sendJson(res, 404, { error: 'bridge route not found', path: p });
 }
 
+
+// ---- 接管官方字幕搜索/下载：让飞牛影视原生UI显示我们的字幕（网页端+手机端通用）----
+function mediaGuidOf() { return (lastMedia && lastMedia.mediaGuid) || ''; }
+function codeFromBase(b) { var m = String(b || '').match(/([A-Za-z]{2,10})[-_ ]?(\d{2,6})/); return m ? (m[1].toUpperCase() + '-' + m[2]) : String(b || ''); }
+function appApiJson(method, p, body) {
+  return new Promise(function (resolve, reject) {
+    const data = body ? JSON.stringify(body) : null;
+    const headers = { host: '127.0.0.1:' + APP_PORT };
+    if (data) { headers['content-type'] = 'application/json'; headers['content-length'] = Buffer.byteLength(data); }
+    const preq = http.request({ host: '127.0.0.1', port: APP_PORT, path: p, method: method, headers: headers }, function (pres) {
+      const chunks = []; pres.on('data', function (c) { chunks.push(c); });
+      pres.on('end', function () { const txt = Buffer.concat(chunks).toString('utf8'); try { resolve(JSON.parse(txt)); } catch (e) { resolve(null); } });
+    });
+    preq.on('error', reject); if (data) preq.write(data); preq.end();
+  });
+}
+// 把我们的搜索结果映射成飞牛官方 subtitle 条目（guid 用 sc: 前缀，下载由桥接管）
+function toOfficialSubtitles(rows) {
+  return (rows || []).map(function (r, i) {
+    const guid = SUB_PREFIX + 's' + crypto.createHash('sha1').update(String(r.href || r.url || r.name || i)).digest('hex').slice(0, 20);
+    // 记录 guid -> href，供下载使用
+    subtitleIndex.set(guid, { guid: guid, href: r.href || '', url: r.url || '', name: r.name || '', title: r.name || '', at: new Date().toISOString(), remote: true });
+    const lang = /zh|cn|chi/i.test(String(r.name || '')) ? 'chi' : 'eng';
+    return {
+      guid: guid,
+      trim_id: guid,
+      subtitle_guid: guid,
+      language: lang,
+      format: 'srt',
+      codec_name: 'subrip',
+      is_external: 1,
+      extra_file: 1,
+      is_bitmap: 0,
+      name: r.name || '',
+      title: (r.name || '字幕') + ' · 让尘',
+      file_name: (r.name || 'subtitle') + '.srt',
+      size: r.size || '',
+      downloads: r.downloads || 0,
+      vote: r.vote || '',
+      dir: (lastMedia && lastMedia.dir) || '',
+      base: (lastMedia && lastMedia.base) || '',
+      path: (lastMedia && lastMedia.path) || ''
+    };
+  });
+}
+function handleOfficialSubtitleSearch(req, res) {
+  const flags = takeoverFlags();
+  if (!flags.enabled || flags.search === false) return false;
+  let chunks = [];
+  req.on('data', function (c) { chunks.push(c); });
+  req.on('end', function () {
+    let body = {}; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) {}
+    // 优先用 media_guid 查映射，确保搜索的是用户当前观看的影片
+    let media = lastMedia || {};
+    const mg = String(body.media_guid || '');
+    if (mg) {
+      try {
+        const gm = JSON.parse(fs.readFileSync(GUID_MAP_FILE, 'utf8')) || {};
+        if (gm[mg]) media = gm[mg];
+      } catch (e) {}
+    }
+    const base = codeFromBase(media.base || media.name);
+    if (!base) { sendJson(res, 200, { code: 0, msg: 'ok', data: { subtitles: [] } }); return; }
+    const dir = media.dir || '';
+    appApiJson('POST', '/api/search', { query: base, dir: dir, base: media.base || '' }).then(function (r) {
+      const rows = (r && r.results) || [];
+      const subs = toOfficialSubtitles(rows);
+      if (subs.length) saveIndex();
+      log('official subtitle/search intercepted: query=' + base + ' count=' + subs.length);
+      sendJson(res, 200, { code: 0, msg: 'ok', data: { subtitles: subs } });
+    }).catch(function (e) { sendJson(res, 200, { code: 0, msg: 'ok', data: { subtitles: [] } }); });
+  });
+  return true;
+}
+
+
+// 接管官方字幕下载：guid 为 sc: 时由本应用下载并写回影片目录
+function handleOfficialSubtitleDownload(req, res) {
+  const flags = takeoverFlags();
+  if (!flags.enabled || flags.download === false) return false;
+  let chunks = [];
+  req.on('data', function (c) { chunks.push(c); });
+  req.on('end', function () {
+    let body = {}; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) {}
+    const guid = String(body.subtitle_guid || body.guid || (body.subtitle && body.subtitle.guid) || '');
+    if (guid.indexOf(SUB_PREFIX) !== 0) { sendJson(res, 200, { code: 4000, msg: 'not our subtitle', data: null }); return; }
+    const rec = subtitleIndex.get(guid);
+    if (!rec || !rec.href) { sendJson(res, 200, { code: 4000, msg: 'subtitle not found', data: null }); return; }
+    const bodyMedia = String(body.media_guid || '');
+    let media = lastMedia || {};
+    if (bodyMedia) { try { const gm = JSON.parse(fs.readFileSync(GUID_MAP_FILE, 'utf8')) || {}; if (gm[bodyMedia]) media = gm[bodyMedia]; } catch (e) {} }
+    const subObj = body.subtitle || body;
+    const dir = subObj.dir || media.dir || '';
+    const base = subObj.base || media.base || '';
+    appApiJson('POST', '/api/download', { href: rec.href, dir: dir, base: base, tag: '', onExisting: 'rename-old' }).then(function (r) {
+      log('official subtitle/download intercepted: ' + base + ' -> ' + (r && r.fileName || 'ok'));
+      sendJson(res, 200, { code: 0, msg: 'ok', data: r || {} });
+    }).catch(function (e) { sendJson(res, 200, { code: 5000, msg: e.message, data: null }); });
+  });
+  return true;
+}
+
 function handleRequest(req, res) {
   const u = req.url || '/';
   // 注入脚本由桥自己提供，避免转发给官方后端导致 404
@@ -360,6 +470,13 @@ function handleRequest(req, res) {
     return;
   }
   if (isBridgePath(u)) return handleBridge(req, res, u);
+  // 接管官方字幕搜索：飞牛影视原生UI直接显示我们的字幕（网页端+手机端）
+  if (req.method === 'POST' && /\/api\/v1\/subtitle\/search(?:\?|$)/.test(u)) {
+    if (handleOfficialSubtitleSearch(req, res)) return;
+  }
+  if (req.method === 'POST' && /\/api\/v1\/subtitle\/download(?:\?|$)/.test(u)) {
+    if (handleOfficialSubtitleDownload(req, res)) return;
+  }
   if (isDownloadUrl(u)) {
     const guid = downloadGuid(u);
     if (guid.indexOf(SUB_PREFIX) === 0) return serveSubtitle(req, res, guid);

@@ -445,6 +445,17 @@
               "size": 3464819
             }
           }
+        },
+        "1.5.0": {
+          "changelog": "根本性方案转变：bridge层直接接管官方字幕搜索/下载API，飞牛影视原生UI显示我们的字幕（网页端+手机端通用），移除独立弹窗避免无限循环。",
+          "updated_at": "2026-12-08T10:20:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.0/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_150",
+              "size": 0
+            }
+          }
         }
       }
     }
