@@ -500,6 +500,17 @@
               "size": 3467356
             }
           }
+        },
+        "1.5.5": {
+          "changelog": "从官方前端拦截器链路确认正确响应格式：顶层code:0 + data.subtitles；修复搜索与下载响应，官方字幕面板可正常显示与下载。",
+          "updated_at": "2026-12-08T11:05:00+08:00",
+          "packages": {
+            "x86": {
+              "download_url": "https://gh-proxy.com/https://github.com/lqyiwwx/feiniu-subtitles-tool/releases/download/v1.5.5/subtitlecat.fpk",
+              "sha256": "PLACEHOLDER_SHA_155",
+              "size": 0
+            }
+          }
         }
       }
     }

@@ -421,7 +421,7 @@ function handleOfficialSubtitleSearch(req, res) {
       } catch (e) {}
     }
     const base = codeFromBase(media.base || media.name);
-    if (!base) { sendJson(res, 200, { subtitles: [], data: { subtitles: [] } }); return; }
+    if (!base) { sendJson(res, 200, { code: 0, data: { subtitles: [] } }); return; }
     const dir = media.dir || '';
     appApiJson('POST', '/api/search', { query: base, dir: dir, base: media.base || '' }).then(function (r) {
       const rows = (r && r.results) || [];
@@ -438,9 +438,9 @@ function handleOfficialSubtitleSearch(req, res) {
         preq.on('error', function () {});
         preq.end(JSON.stringify(body));
       } catch (e) {}
-      // 双份返回：兼容官方不同拦截器读取 subtitles 或 data.subtitles
-      sendJson(res, 200, { subtitles: subs, data: { subtitles: subs } });
-    }).catch(function (e) { sendJson(res, 200, { subtitles: [], data: { subtitles: [] } }); });
+      // 官方走 Bl 拦截器：需顶层 code:0 + data.subtitles
+      sendJson(res, 200, { code: 0, msg: 'ok', data: { subtitles: subs } });
+    }).catch(function (e) { sendJson(res, 200, { code: 0, data: { subtitles: [] } }); });
   });
   return true;
 }
@@ -466,7 +466,7 @@ function handleOfficialSubtitleDownload(req, res) {
     const base = subObj.base || media.base || '';
     appApiJson('POST', '/api/download', { href: rec.href, dir: dir, base: base, tag: '', onExisting: 'rename-old' }).then(function (r) {
       log('official subtitle/download intercepted: ' + base + ' -> ' + (r && r.fileName || 'ok'));
-      sendJson(res, 200, r || { ok: true });
+      sendJson(res, 200, { code: 0, msg: 'ok', data: r || {} });
     }).catch(function (e) { sendJson(res, 200, { code: 5000, msg: e.message, data: null }); });
   });
   return true;
