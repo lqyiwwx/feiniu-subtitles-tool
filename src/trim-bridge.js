@@ -422,7 +422,7 @@ function handleOfficialSubtitleSearch(req, res) {
       } catch (e) {}
     }
     const base = codeFromBase(media.base || media.name);
-    if (!base) { sendJson(res, 200, { code: 0, data: { subtitles: [] } }); return; }
+    if (!base) { sendJson(res, 200, { msg: '', code: 0, data: { lan: String(body.lan || 'zh-CN'), subtitles: [] } }); return; }
     const dir = media.dir || '';
     appApiJson('POST', '/api/search', { query: base, dir: dir, base: media.base || '' }).then(function (r) {
       const rows = (r && r.results) || [];
@@ -440,8 +440,9 @@ function handleOfficialSubtitleSearch(req, res) {
         preq.end(JSON.stringify(body));
       } catch (e) {}
       // 官方走 Bl 拦截器：需顶层 code:0 + data.subtitles
-      sendJson(res, 200, { code: 0, msg: 'ok', data: { subtitles: subs } });
-    }).catch(function (e) { sendJson(res, 200, { code: 0, data: { subtitles: [] } }); });
+      // 与飞牛官方响应结构完全一致: {msg:'', code:0, data:{lan, subtitles:[]}}
+      sendJson(res, 200, { msg: '', code: 0, data: { lan: String(body.lan || 'zh-CN'), subtitles: subs } });
+    }).catch(function (e) { sendJson(res, 200, { msg: '', code: 0, data: { lan: String(body.lan || 'zh-CN'), subtitles: [] } }); });
   });
   return true;
 }
@@ -467,7 +468,7 @@ function handleOfficialSubtitleDownload(req, res) {
     const base = subObj.base || media.base || '';
     appApiJson('POST', '/api/download', { href: rec.href, dir: dir, base: base, tag: '', onExisting: 'rename-old' }).then(function (r) {
       log('official subtitle/download intercepted: ' + base + ' -> ' + (r && r.fileName || 'ok'));
-      sendJson(res, 200, { code: 0, msg: 'ok', data: r || {} });
+      sendJson(res, 200, { msg: '', code: 0, data: r || {} });
     }).catch(function (e) { sendJson(res, 200, { code: 5000, msg: e.message, data: null }); });
   });
   return true;

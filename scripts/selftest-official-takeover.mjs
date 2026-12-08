@@ -46,6 +46,8 @@ let sharedGuid='';
   ok('调用了应用/api/search',appCalls.some(c=>c.path==='/api/search'&&c.method==='POST'),JSON.stringify(appCalls));
   let j={};try{j=JSON.parse(res.body)}catch(e){}
   ok('成功响应code=0(Bl拦截器要求)',j.code===0,res.body.slice(0,150));
+  ok('msg为空串(与官方一致)',j.msg==='',JSON.stringify(j.msg));
+  ok('data.lan回显请求语言',j.data&&j.data.lan==='zh-CN',JSON.stringify(j.data&&j.data.lan));
   ok('data.subtitles数组(官方读取路径)',Array.isArray(j.data&&j.data.subtitles),res.body.slice(0,150));
   ok('字幕标为中文',j.data&&j.data.subtitles&&j.data.subtitles[0]&&/zh|chi/i.test(j.data.subtitles[0].language),JSON.stringify(j.data&&j.data.subtitles&&j.data.subtitles[0]));
   ok('字幕条目有sc:guid',j.data&&j.data.subtitles&&j.data.subtitles[0]&&String(j.data.subtitles[0].guid).indexOf('sc:')===0);
